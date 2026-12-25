@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Architecture reference for privacy-preserving federated mouse-behavior biometrics.">
+  <title>Biometric FL Architecture</title>
+  <style>
+    :root { color-scheme: light; --navy:#071b36; --blue:#123d68; --red:#b51f2b; --green:#16704d; --ink:#1f2933; --muted:#627386; --line:#d8e0e8; --soft:#f4f7f9; --code:#15283d; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:linear-gradient(135deg,#eef3f7,#fff 58%,#f9eeee); color:var(--ink); font:16px/1.65 Georgia,"Times New Roman",serif; }
+    .shell { display:grid; grid-template-columns:minmax(210px,260px) minmax(0,900px); gap:2rem; width:min(1200px,calc(100% - 2rem)); margin:auto; padding:2rem 0 4rem; }
+    aside { position:sticky; top:1rem; align-self:start; padding:1.2rem; border:1px solid var(--line); border-radius:8px; background:#fff; box-shadow:0 12px 30px rgba(7,27,54,.08); }
+    aside strong,.eyebrow { color:var(--red); font:700 .78rem/1.3 "Trebuchet MS",Arial,sans-serif; letter-spacing:.1em; text-transform:uppercase; }
+    aside strong { display:block; margin-bottom:.8rem; }
+    nav a { display:block; padding:.25rem 0; color:var(--muted); font:.9rem "Trebuchet MS",Arial,sans-serif; text-decoration:none; }
+    nav a:hover { color:var(--red); }
+    main { min-width:0; padding:2.5rem clamp(1rem,4vw,3.5rem); border:1px solid var(--line); border-radius:8px; background:rgba(255,255,255,.96); box-shadow:0 18px 45px rgba(7,27,54,.08); }
+    h1,h2,h3 { color:var(--navy); font-family:"Trebuchet MS",Arial,sans-serif; line-height:1.2; }
+    h1 { font-size:clamp(2rem,5vw,3.35rem); margin:0 0 1rem; }
+    h2 { border-top:1px solid var(--line); margin:3rem 0 1rem; padding-top:1rem; font-size:1.6rem; }
+    h3 { margin:2rem 0 .7rem; font-size:1.1rem; }
+    p { max-width:76ch; }
+    code { padding:.12rem .3rem; border-radius:4px; background:#e9f0f6; color:var(--blue); font:.9em Consolas,"Courier New",monospace; }
+    pre { overflow-x:auto; margin:1rem 0 1.25rem; padding:1rem 1.1rem; border-left:4px solid var(--red); border-radius:5px; background:var(--code); color:#eaf2f8; font:.86rem/1.55 Consolas,"Courier New",monospace; }
+    .mermaid { overflow-x:auto; margin:1.2rem 0 1.6rem; padding:1rem; border:1px solid var(--line); background:#fbfcfd; }
+    .notice { margin:1.2rem 0; padding:1rem 1.1rem; border-left:4px solid var(--red); background:var(--soft); }
+    .success { border-left-color:var(--green); }
+    table { width:100%; border-collapse:collapse; margin:1rem 0; }
+    th,td { padding:.55rem; border:1px solid var(--line); text-align:left; vertical-align:top; }
+    th { background:#edf3f7; color:var(--navy); }
+    .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+    .card { padding:1rem; border:1px solid var(--line); background:#fff; }
+    .card h3 { margin-top:0; }
+    .muted { color:var(--muted); }
+    footer { margin-top:3rem; padding-top:1rem; border-top:1px solid var(--line); color:var(--muted); font-size:.9rem; }
+    @media(max-width:760px) { .shell { display:block; width:min(100% - 1rem,680px); padding-top:.5rem; } aside { position:static; margin-bottom:1rem; } nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.15rem 1rem; } main { padding:1.5rem 1rem; } .grid { grid-template-columns:1fr; } }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+  <script>document.addEventListener("DOMContentLoaded", function () { mermaid.initialize({ startOnLoad: true, securityLevel: "strict", theme: "base", themeVariables: { primaryColor: "#edf3f7", primaryTextColor: "#071b36", primaryBorderColor: "#123d68", lineColor: "#627386", secondaryColor: "#f9eeee", tertiaryColor: "#f4f7f9" } }); });</script>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <strong>Architecture Reference</strong>
+      <nav aria-label="Architecture sections">
+        <a href="#principles">1. Principles</a>
+        <a href="#system">2. Full system</a>
+        <a href="#network">3. Network</a>
+        <a href="#bilstm">4. BiLSTM-CNN</a>
+        <a href="#local">5. Local state</a>
+        <a href="#runtime">6. Runtime</a>
+        <a href="#policy">7. Policy</a>
+        <a href="#boundaries">8. Boundaries</a>
+        <a href="#artifacts">9. Artifacts</a>
+        <a href="#implementation">10. Implementation</a>
+      </nav>
+    </aside>
+    <main>
+      <p class="eyebrow">Explainable Federated Learning / Mouse Biometrics</p>
+      <h1>Bank-Local Biometric Risk Architecture</h1>
+      <p>This document describes a federated system in which banks share a general behavioral encoder while keeping raw sessions, user enrollment references, anomaly baselines, calibration, and policy state local.</p>
+      <div class="notice"><strong>Two anomaly paths:</strong> the diagrams below describe the legacy embedding-distance baseline. The novelty matched evaluator also trains an independent bank-local temporal autoencoder and scores reconstruction error; its model, scaler and calibration are stored in the separate private anomaly root. See the first-run novelty workflow in the execution guides for the current layout. Both paths produce simulated policy recommendations, not enforced MFA or access decisions.</div>
+      <div class="notice success"><strong>Core boundary:</strong> the global model learns how to represent mouse behavior; each bank learns what its own users normally look like.</div>
+      <div class="notice"><strong>Scoring consistency:</strong> new bank threshold artifacts include bank-training feature scalers used by calibration and runtime, including clipping and padding. Legacy runs without these scalers keep their original runtime path with an explicit mismatch warning and need retraining and recalibration.</div>
+
+      <h2 id="principles">1. Design principles</h2>
+      <div class="grid">
+        <div class="card"><h3>Shared model</h3><p>Only model parameters/client updates participate in the in-process federation. Raw sessions and user profiles stay in each bank's local path; clipping/noise is a simulation, not production privacy.</p></div>
+        <div class="card"><h3>Local identity</h3><p>Enrollment references and anomaly baselines are computed from genuine training sessions and kept in bank-local memory for scoring.</p></div>
+        <div class="card"><h3>Separate signals</h3><p>Similarity, anomaly, and session quality are returned independently so the policy can explain its action.</p></div>
+        <div class="card"><h3>No label leakage</h3><p><code>is_illegal</code> and the EDA <code>is_outlier</code> flag are labels or metadata, never live biometric inputs.</p></div>
+      </div>
+
+      <h2 id="system">2. Full system architecture</h2>
+      <div class="mermaid">
+flowchart TB
+    subgraph DATA["Bank-local data processing"]
+        RAW_A["Bank A raw sessions"] --> ETL_A["Bank A ETL"] --> EVENTS_A["Bank A sequences"]
+        RAW_B["Bank B raw sessions"] --> ETL_B["Bank B ETL"] --> EVENTS_B["Bank B sequences"]
+        ETL_A --> LABEL_A["Labels and metadata"]
+        ETL_B --> LABEL_B["Labels and metadata"]
+    end
+    subgraph SERVER["Federated coordinator"]
+        INIT["Server-created initial model"] --> GLOBAL["Global shared encoder"]
+        UPDATE_A["Bank A client update"] --> AGG["Simulated aggregation transform / FedAvg"]
+        UPDATE_B["Bank B client update"] --> AGG
+        AGG --> GLOBAL
+        GLOBAL --> VERSION["Round and model version"]
+    end
+    subgraph BANK_A["Bank A local boundary"]
+        TRAIN_A["Local Siamese-TCN training"]
+        PROFILE_A["User enrollment profiles"]
+        BASE_A["User anomaly baselines"]
+        SIGNAL_A["Runtime signals"]
+        POLICY_A["Policy engine"]
+        EVENTS_A --> TRAIN_A
+        GLOBAL --> TRAIN_A --> UPDATE_A
+        GLOBAL --> PROFILE_A
+        EVENTS_A --> PROFILE_A --> BASE_A
+        PROFILE_A --> SIGNAL_A
+        BASE_A --> SIGNAL_A
+        SIGNAL_A --> POLICY_A
+    end
+    subgraph BANK_B["Bank B local boundary"]
+        TRAIN_B["Local Siamese-TCN training"]
+        PROFILE_B["User enrollment profiles"]
+        BASE_B["User anomaly baselines"]
+        SIGNAL_B["Runtime signals"]
+        POLICY_B["Policy engine"]
+        EVENTS_B --> TRAIN_B
+        GLOBAL --> TRAIN_B --> UPDATE_B
+        GLOBAL --> PROFILE_B
+        EVENTS_B --> PROFILE_B --> BASE_B
+        PROFILE_B --> SIGNAL_B
+        BASE_B --> SIGNAL_B
+        SIGNAL_B --> POLICY_B
+    end
+    POLICY_A --> ACTION_A["Allow / MFA / Review / Block"]
+    POLICY_B --> ACTION_B["Allow / MFA / Review / Block"]
+    LABEL_A -. "evaluation only" .-> TRAIN_A
+    LABEL_B -. "evaluation only" .-> TRAIN_B
+      </div>
+
+      <h2 id="network">3. Siamese-TCN network</h2>
+      <p>The recommended shared model maps each mouse session to a normalized embedding. Both branches use the same encoder weights.</p>
+      <div class="mermaid">
+flowchart LR
+    A["Session A\nT x 11"] --> ENCODER["Shared TCN encoder"] --> ZA["Embedding A\n64 dimensions"]
+    B["Session B\nT x 11"] --> ENCODER --> ZB["Embedding B\n64 dimensions"]
+    ZA --> N1["L2 normalization"] --> SIM["Cosine similarity"]
+    ZB --> N2["L2 normalization"] --> SIM
+    LABEL["Pair label\nsame or different user"] --> LOSS["Cosine / contrastive loss"]
+    SIM --> LOSS
+      </div>
+
+      <h3>Input contract</h3>
+      <p>The sequence contains these 11 behavioral features:</p>
+      <pre><code>dt, button_event, drag_event, pressed_event, released_event,
+x, y, dx, dy, distance, speed</code></pre>
+      <p>Input shape: <code>[batch_size, sequence_length, 11]</code>. Sequences are padded or resampled to a maximum length of 256, while valid lengths remain available for masked pooling.</p>
+
+      <h3>Layer and activation contract</h3>
+      <div class="mermaid">
+flowchart TB
+    INPUT["Input sequence\nT x 11"] --> PROJ["Input projection\n11 -> 64 channels"]
+    PROJ --> C1["Residual TCN block 1\nConv1D, kernel 3\ndilation 1, same padding\nBatchNorm -> ReLU -> Dropout"]
+    C1 --> C2["Residual TCN block 2\nConv1D, kernel 3\ndilation 2, same padding\nBatchNorm -> ReLU -> Dropout"]
+    C2 --> C3["Residual TCN block 3\nConv1D, kernel 3\ndilation 4, same padding\nBatchNorm -> ReLU -> Dropout"]
+    C3 --> POOL["Masked temporal pooling"]
+    POOL --> FC["Projection layer\n128 -> 64"]
+    FC --> NORM["L2 normalization"]
+    NORM --> EMBED["Session embedding\n64 dimensions"]
+      </div>
+      <table>
+        <thead><tr><th>Component</th><th>Current contract</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td>Input</td><td>11 features per event</td><td>Represents timing and movement behavior.</td></tr>
+          <tr><td>Conv1D</td><td>Kernel size 3</td><td>Captures local event patterns.</td></tr>
+          <tr><td>Dilation</td><td>1, 2, 4</td><td>Expands the temporal receptive field.</td></tr>
+          <tr><td>BatchNorm</td><td>After convolution</td><td>Stabilizes activations during training.</td></tr>
+          <tr><td>ReLU</td><td>After normalization</td><td>Adds non-linearity.</td></tr>
+          <tr><td>Dropout</td><td>0.2</td><td>Reduces overfitting.</td></tr>
+          <tr><td>Pooling</td><td>Length-aware mean</td><td>Aggregates valid events without treating padding as behavior.</td></tr>
+          <tr><td>Projection</td><td>128 -> 64</td><td>Creates the compact session representation.</td></tr>
+          <tr><td>L2 normalization</td><td>Unit-length embedding</td><td>Makes cosine distance stable and comparable.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="bilstm">4. BiLSTM-CNN authentication network</h2>
+      <p>The supported BiLSTM-CNN model is a supervised binary authenticator. Unlike the Siamese-TCN, it returns a classification logit directly rather than a normalized session embedding. Its timing and movement branches are intentionally specialized for different behavior types.</p>
+      <div class="mermaid">
+flowchart TB
+    TINPUT["Timing sequence\nT x 5\ndt, button, drag, press, release"]
+    MINPUT["Movement sequence\nT x 6\nx, y, dx, dy, distance, speed"]
+    TINPUT --> PACK["Pack valid sequence lengths"]
+    PACK --> LSTM["2-layer bidirectional LSTM\nhidden size 64 per direction"]
+    LSTM --> HIDDEN["Forward + backward final states\n64 + 64 = 128"]
+    MINPUT --> TRANSPOSE["Transpose to channels-first\nB x 6 x T"]
+    TRANSPOSE --> CNN1["Conv1D 6 -> 32\nkernel 3, padding 1\nBatchNorm -> ReLU"]
+    CNN1 --> CNN2["Conv1D 32 -> 64\nkernel 3, padding 1\nBatchNorm -> ReLU"]
+    CNN2 --> POOL["Masked temporal mean\n64 movement values"]
+    HIDDEN --> FUSE["Concatenate timing + movement\n128 + 64 = 192"]
+    POOL --> FUSE
+    FUSE --> PROJ["Linear 192 -> 64\nReLU -> Dropout 0.2"]
+    PROJ --> LOGIT["Linear 64 -> 1\nAuthentication logit"]
+    LOGIT --> SIGMOID["Sigmoid at inference\nRaw score 0..1"]
+      </div>
+      <table>
+        <thead><tr><th>Stage</th><th>Shape / operation</th><th>Activation or purpose</th></tr></thead>
+        <tbody>
+          <tr><td>Timing input</td><td><code>[B, T, 5]</code></td><td>Timing and interaction-event sequence.</td></tr>
+          <tr><td>BiLSTM</td><td>2 layers, hidden size 64 per direction</td><td>No explicit activation layer; LSTM uses sigmoid gates and tanh cell/state updates.</td></tr>
+          <tr><td>Timing representation</td><td><code>128</code> values</td><td>Concatenated final forward and backward hidden states.</td></tr>
+          <tr><td>Movement input</td><td><code>[B, T, 6]</code>, transposed to <code>[B, 6, T]</code></td><td>Movement geometry and speed sequence.</td></tr>
+          <tr><td>CNN block 1</td><td><code>6 -> 32</code>, kernel 3, padding 1</td><td>BatchNorm followed by ReLU.</td></tr>
+          <tr><td>CNN block 2</td><td><code>32 -> 64</code>, kernel 3, padding 1</td><td>BatchNorm followed by ReLU.</td></tr>
+          <tr><td>Movement pooling</td><td>Masked temporal mean to <code>64</code></td><td>Ignores padded time steps.</td></tr>
+          <tr><td>Fusion</td><td><code>128 + 64 = 192</code></td><td>Combines timing and movement representations.</td></tr>
+          <tr><td>Projection</td><td><code>192 -> 64</code></td><td>Linear layer, ReLU, then Dropout 0.2.</td></tr>
+          <tr><td>Classifier</td><td><code>64 -> 1</code></td><td>Linear output is a logit; sigmoid converts it to the raw score.</td></tr>
+        </tbody>
+      </table>
+      <div class="notice"><strong>Score interpretation:</strong> the BiLSTM-CNN raw score is <code>sigmoid(logit)</code>. Authentication compares this score with the calibrated decision threshold. In the planned architecture, the same score can be combined with a bank-local anomaly score and session-quality score before policy selection.</div>
+
+      <h2 id="local">5. Bank-local enrollment and anomaly baselines</h2>
+      <div class="mermaid">
+flowchart LR
+    S1["User 21 genuine session 1"] --> E["Global encoder"] --> Z1["Embedding 1"]
+    S2["User 21 genuine session 2"] --> E --> Z2["Embedding 2"]
+    S3["User 21 genuine session 3"] --> E --> Z3["Embedding 3"]
+    Z1 --> REF["Robust reference embedding"]
+    Z2 --> REF
+    Z3 --> REF
+    REF --> PROFILE["Bank-local User 21 profile"]
+    Z1 --> DIST["Enrollment distance distribution"]
+    Z2 --> DIST
+    Z3 --> DIST
+    DIST --> BASE["Median / MAD / percentile baseline"]
+    BASE --> PROFILE
+  </div>
+      <p>Enrollment must use genuine training sessions only. Test sessions, illegal sessions, unknown-label sessions, and sessions from another bank must not build a user profile.</p>
+      <p>The current prototype derives the user's reference embedding and genuine-session distance threshold in memory for scoring. It does not write a separate enrollment-profile artifact or persist enrollment session identifiers.</p>
+
+      <h2 id="runtime">6. Runtime signal generation</h2>
+      <div class="mermaid">
+flowchart TB
+    NEW["New mouse session"] --> FEATURES["Feature extraction and validation"]
+    FEATURES --> ENCODER["Global Siamese-TCN encoder"] --> EMBED["Candidate embedding"]
+    PROFILE["Local user reference"] --> COMPARE["Similarity and distance"]
+    EMBED --> COMPARE
+    COMPARE --> BIO["Biometric similarity"]
+    BASELINE["Local anomaly baseline"] --> ANOMALY["User-specific anomaly score"]
+    COMPARE --> ANOMALY
+    FEATURES --> QUALITY["Session quality checks"] --> QUALITY_OUT["Quality score and reasons"]
+    BIO --> OUTPUT["Structured signal output"]
+    ANOMALY --> OUTPUT
+    QUALITY_OUT --> OUTPUT
+  </div>
+      <pre><code>{
+  "bank_name": "bank_a",
+  "user_id": "21",
+  "biometric_score": 0.81,
+  "confidence_score": 0.74,
+  "anomaly_score": 0.07,
+  "session_quality": 1.0,
+  "quality_reasons": [],
+  "policy_variant": "three_signal",
+  "policy_action": "allow",
+  "round": 3
+}</code></pre>
+      <p><code>is_illegal</code> can evaluate whether a prediction was correct after the fact. It cannot be used as a live feature because the system would not know that ground-truth value before making the decision.</p>
+
+      <h2 id="policy">7. Policy decision</h2>
+      <div class="mermaid">
+flowchart TD
+    SIGNALS["Similarity + anomaly + quality"] --> QUALITY{"Quality sufficient?"}
+    QUALITY -- "No" --> REVIEW["Manual review"]
+    QUALITY -- "Yes" --> MATCH{"Biometric score above threshold?"}
+    MATCH -- "No" --> MFA["Trigger MFA"]
+    MATCH -- "Yes" --> ANOMALY{"Anomaly below threshold?"}
+    ANOMALY -- "No" --> MFA
+    ANOMALY -- "Yes" --> ALLOW["Allow"]
+    MFA --> RESULT["Policy result"]
+    REVIEW --> RESULT
+    ALLOW --> RESULT
+  </div>
+      <pre><code>if session_quality &lt; quality_threshold:
+    action = "manual_review"
+elif biometric_score &lt; biometric_threshold:
+    action = "trigger_mfa"
+elif anomaly_score &gt; anomaly_threshold:
+    action = "trigger_mfa"
+else:
+    action = "allow"</code></pre>
+      <div class="notice"><strong>Strict policy:</strong> a high biometric score does not override a high user-specific anomaly score. Similarity-only remains the compatibility default; override behavior is an explicit evaluation ablation.</div>
+      <p>The inference service supports similarity-only (the compatibility default), similarity plus local anomaly veto, and the full three-signal policy. The paired evaluator also runs a high-similarity override ablation. The anomaly threshold is derived from genuine training embeddings using median plus three scaled MADs (with a 95th-percentile fallback when the MAD is zero). The corrected experiment uses uncapped raw event counts and a bank-local event-count cutoff calibrated on validation to target approximately 10% review; the frozen cutoff is then applied to final test sessions. Final-test review rate is measured, not tuned.</p>
+
+      <h2 id="boundaries">8. Shared versus local boundaries</h2>
+      <table>
+        <thead><tr><th>Component</th><th>Shared through FL</th><th>Kept local</th></tr></thead>
+        <tbody>
+          <tr><td>Raw mouse events</td><td>No</td><td>Yes</td></tr>
+          <tr><td>User IDs and session IDs</td><td>No</td><td>Yes</td></tr>
+          <tr><td>User enrollment embeddings</td><td>No</td><td>Yes</td></tr>
+          <tr><td>Anomaly baselines and thresholds</td><td>No</td><td>Yes</td></tr>
+          <tr><td>Global TCN encoder parameters</td><td>Yes, through simulated clipped/noised aggregation</td><td>Local copy used for scoring</td></tr>
+          <tr><td>Final MFA/review decision</td><td>No</td><td>Yes</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="artifacts">9. Artifact layout</h2>
+      <pre><code>outputs/
+  biometric_policy_source_corrected/
+    federated_run_summary.json
+    round_3/
+      global/{model.pt,metrics.json}
+      bank_a/{model.pt,metrics.json,thresholds.json,diagnostics.json}
+      bank_b/{model.pt,metrics.json,thresholds.json,diagnostics.json}
+  biometric_policy_tuning/
+    lr_*/federated_run_summary.json
+  biometric_policy_evaluation_corrected/
+    policy_comparison.json
+      </code></pre>
+      <p>The prototype builds the genuine reference embedding and anomaly baseline in memory from each bank's training sessions; it does not persist separate profile files. Global round outputs contain shared model parameters and metrics, but no bank-specific threshold file, raw sessions, user enrollment embeddings, or anomaly baseline. Per-bank validation thresholds remain under the corresponding bank directory. The policy comparison JSON contains aggregate/per-bank evaluation metrics only; in-memory profiles and threshold values are not serialized into it. These are direct-export controls in an in-process simulation, not production cryptography or a guarantee against inference from model updates.</p>
+
+      <h2 id="evaluation">10. Quantitative policy evaluation</h2>
+      <div class="notice"><strong>Previous comparison superseded:</strong> the 339-session result in <code>outputs/biometric_policy_evaluation/policy_comparison.json</code> was produced with a legacy selector that duplicated target-user illegal test sessions in the impostor cohort. Do not cite its metrics or treat its apparent review behavior as valid evidence. The artifact is marked superseded; regenerate it using the corrected commands in the execution guides.</div>
+      <p>The corrected protocol allocates target-user source-test sessions and non-target impostor identities between validation/calibration and final evaluation using <code>--heldout-validation-fraction 0.2</code>. The overall session proportions can differ from 20% / 80% because identities are assigned as whole groups. Target-user sessions are split by session, and non-target impostor identities are disjoint between validation and final test. The source audit found four non-target source-test identities per bank, with one assigned to validation and three to final test; all four also occur in source training. The study therefore measures held-out-session performance for known impostor identities and must not claim unseen-identity generalization. Session-level bootstrap intervals do not capture uncertainty across these few identities.</p>
+      <p>The corrected run uses up to 20 local epochs, validation-EER patience 3, a 0.001 minimum improvement, and restores the best local checkpoint. A small learning-rate/weight-decay grid is selected using mean per-bank validation EER only; test evaluation is disabled during model selection. The final comparison reports the same similarity-only, local-anomaly, full three-signal, and override-ablation conditions on identical final-test sessions. It includes precision/recall/F1, FAR/FRR, raw-similarity EER/ROC-AUC, review/coverage rates, and paired intervals. The fresh metrics are pending the documented manual run.</p>
+      <p>A raw-count audit before model evaluation predicts nonzero final-test review after validation calibration: 8.4% in Bank A and 11.6% in Bank B. These are quality-routing rates, not authentication metrics; the fresh evaluator must confirm them.</p>
+      <p>The corrected machine-readable result will be written to <code>outputs/biometric_policy_evaluation_corrected/policy_comparison.json</code>. No independent <code>is_outlier</code> labels are available, so outlier precision/recall remain unavailable.</p>
+
+      <h2 id="implementation">11. Implementation sequence and status</h2>
+      <ol>
+        <li><strong>Implemented:</strong> bank-local training-only enrollment references and embedding-distance anomaly baselines.</li>
+        <li><strong>Implemented:</strong> separate similarity, anomaly, and session-quality signals with explicit policy and override variants.</li>
+        <li><strong>Implemented:</strong> per-bank/combined evaluation metrics, paired bootstrap intervals, and bank-scoped output tests.</li>
+        <li><strong>Pending corrected evaluation:</strong> low-quality review behavior must be measured on the corrected final-test cohort using the bank-local cutoff calibrated to target about 10% review on validation.</li>
+        <li><strong>Data limitation:</strong> no independent outlier ground-truth column is present in the two bank event or session files.</li>
+      </ol>
+      <div class="notice"><strong>Scope:</strong> the embedding-distance baseline is statistical and bank-local; the separate novelty autoencoder is learned and bank-local. Claims about outlier-detection accuracy require independent labels and additional leakage validation. Secure aggregation remains a simulation rather than production cryptography.</div>
+
+      <footer>Architecture and measured evaluation reference for Explainable-FL-MFA. The Mermaid runtime is loaded from jsDelivr using Mermaid 10.9.1; an offline copy should be pinned for environments without network access.</footer>
+    </main>
+  </div>
+</body>
+</html>
