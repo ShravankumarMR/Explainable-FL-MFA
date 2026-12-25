@@ -1,0 +1,20 @@
+# Dedicated Biometric Dashboard
+
+- New entrypoint: `src/app/ui/streamlit_biometric_app.py`.
+- Launch command: `.\.venv\Scripts\python.exe -m streamlit run src/app/ui/streamlit_biometric_app.py --server.port 8502 --server.address 127.0.0.1`.
+- The new app contains only mouse biometric and biometric FL surfaces: overview, biometric data engineering/EDA, federated outputs, biometric 3D feature view, and Biometric Test Center.
+- The existing mixed `src/app/ui/streamlit_app.py` is intentionally preserved as a separate legacy dashboard.
+- The existing Test Center includes a Novelty comparison view using explicitly selected matched source, result and bank-private artifacts. Global, bank blend and bank fine-tune models and the three policy variants share the selected bank, target and session; the independent anomaly is shown as reconstruction error, not a probability.
+- The comparison defaults point at the Phase 1 seed-42 smoke artifacts for each architecture; these are validation-only pipeline demonstrations, not final results. The source run fixes the target user; a different session owner may be selected for an impostor demonstration. Results and action recommendations are local demonstrations and are not enforced.
+- Federated Learning Outputs includes an Experimental evidence view of matched policy, bank-personalisation, seed and paired-delta plots. It validates explicitly supplied per-seed run/result pairs and source checkpoint hashes, uses the observed seed values, and labels seed percentile spread separately from paired bootstrap intervals.
+- Architecture plots are descriptive because recorded configuration compatibility cannot establish identical sessions without dataset hashes. Model-size plots show serialized global checkpoint bytes including metadata; training time is unavailable in current matched artifacts.
+- Enable Presentation mode inside the Test Center's Novelty comparison for a two-bank simulation diagram, limitations and deterministic enrolled-owner/different-owner training examples. Selecting an example changes the existing session controls; scoring still requires a refresh. Examples have no guaranteed outcome and are not generalisation evidence.
+- The presentation evidence strip distinguishes comparison-file presence from compatibility, shows confidence calibration only after successful scoring, and validates an explicitly supplied complete seed set containing the selected source/result pair. Its evaluation split, split seed and identity protocol are from that set; the prefilled set is validation-only smoke data. Missing or incompatible evidence is unavailable, not zero.
+- New 3D renderer: `src/app/ui/biometric_3d_visualization.py`.
+- EDA feature contract: `n_events`, `duration`, `mean_speed`, `total_distance`; first three are axes and `total_distance` controls color and marker size.
+- Bank A/B 3D views prefer `outputs/eda/<bank>/tables/mouse_sessions_enriched.csv` and then `data/processed/mouse_dynamics/federated_data/<bank>/mouse_events_session_summary.csv`; they do not silently fall back to global sessions.
+- Dedicated execution guide: `instruction_buometric.html`.
+- Verification: EDA loader previously found 1,676 global sessions and all four required columns; the dedicated app and 3D module compile and the guide HTML parses.
+- Sidebar contrast fix: the dedicated app uses a light sidebar base with a contained navy brand panel and explicit dark radio-label styling so Bank and Workspace names remain visible.
+- Biometric label policy: `is_illegal` remains nullable and is never imputed to legal; supervised evaluation excludes unresolved target-user test sessions while EDA retains their features.
+- The focused label-handling regression test is `tests/unit/test_biometric_label_handling.py`. Matched comparison, evidence, inference, evaluation and summary tests cover the novelty dashboard; Phase 5 validation commands are in the three execution guides.

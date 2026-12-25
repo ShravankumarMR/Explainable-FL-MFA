@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Explainable-FL-MFA Execution Guide</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1f2933;
+      --muted: #5f6b76;
+      --line: #d9e1e8;
+      --surface: #ffffff;
+      --soft: #f3f7f9;
+      --accent: #0f766e;
+      --accent-soft: #d9f3ef;
+      --code: #17212b;
+      --code-ink: #e8f0f4;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: linear-gradient(135deg, #eef7f5 0%, #f8fafc 48%, #fff8ed 100%);
+      color: var(--ink);
+      font: 16px/1.65 Georgia, "Times New Roman", serif;
+    }
+
+    .shell {
+      display: grid;
+      grid-template-columns: minmax(210px, 260px) minmax(0, 860px);
+      gap: 2rem;
+      width: min(1180px, calc(100% - 2rem));
+      margin: 0 auto;
+      padding: 2rem 0 4rem;
+    }
+
+    aside {
+      position: sticky;
+      top: 1rem;
+      align-self: start;
+      padding: 1.25rem;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, .88);
+      box-shadow: 0 12px 30px rgba(31, 41, 51, .07);
+    }
+
+    aside strong {
+      display: block;
+      margin-bottom: .8rem;
+      color: var(--accent);
+      font: 700 .82rem/1.3 "Trebuchet MS", sans-serif;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    nav a {
+      display: block;
+      padding: .24rem 0;
+      color: var(--muted);
+      font-family: "Trebuchet MS", sans-serif;
+      font-size: .9rem;
+      text-decoration: none;
+    }
+
+    nav a:hover { color: var(--accent); }
+
+    main {
+      min-width: 0;
+      padding: 2.5rem clamp(1rem, 4vw, 3.5rem);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, .94);
+      box-shadow: 0 18px 45px rgba(31, 41, 51, .08);
+    }
+
+    .eyebrow {
+      margin: 0 0 .5rem;
+      color: var(--accent);
+      font: 700 .8rem/1.2 "Trebuchet MS", sans-serif;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    h1, h2, h3 {
+      color: #17212b;
+      font-family: "Trebuchet MS", Arial, sans-serif;
+      line-height: 1.2;
+    }
+
+    h1 { margin: 0 0 1rem; font-size: clamp(2rem, 5vw, 3.5rem); }
+    h2 { margin: 3rem 0 1rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: 1.65rem; }
+    h3 { margin: 2rem 0 .75rem; font-size: 1.15rem; }
+
+    p { max-width: 72ch; }
+
+    ul, ol { padding-left: 1.5rem; }
+    li + li { margin-top: .35rem; }
+
+    code {
+      padding: .12rem .3rem;
+      border-radius: 4px;
+      background: var(--accent-soft);
+      color: #115e59;
+      font: .9em/1.4 Consolas, "Courier New", monospace;
+    }
+
+    pre {
+      overflow-x: auto;
+      margin: 1rem 0 1.25rem;
+      padding: 1rem 1.1rem;
+      border-left: 4px solid var(--accent);
+      border-radius: 5px;
+      background: var(--code);
+      color: var(--code-ink);
+      font: .88rem/1.55 Consolas, "Courier New", monospace;
+      white-space: pre;
+    }
+
+    pre code {
+      padding: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+    }
+
+    .notice {
+      margin: 1.25rem 0;
+      padding: 1rem 1.15rem;
+      border-left: 4px solid var(--accent);
+      background: var(--soft);
+    }
+
+    .muted { color: var(--muted); }
+
+    @media (max-width: 760px) {
+      .shell {
+        display: block;
+        width: min(100% - 1rem, 680px);
+        padding-top: .5rem;
+      }
+
+      aside {
+        position: static;
+        margin-bottom: 1rem;
+      }
+
+      nav {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .15rem 1rem;
+      }
+
+      main { padding: 1.5rem 1rem; }
+      h2 { margin-top: 2rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <strong>Execution Guide</strong>
+      <nav aria-label="Guide sections">
+        <a href="#setup">0. Setup</a>
+        <a href="#source-data">1. Check source data</a>
+        <a href="#mouse-data">2. Mouse data</a>
+        <a href="#novelty-first-run">2.4 First-run novelty</a>
+        <a href="#fraud-data">3. Fraud data</a>
+        <a href="#local-model">4. Local model</a>
+        <a href="#biometric-fl">5. Two-bank biometric FL</a>
+        <a href="#policy-evaluation">5.1 Policy evaluation</a>
+        <a href="#biometric-test">5.2 Biometric test center</a>
+        <a href="#http-fl">6. HTTP biometric FL</a>
+        <a href="#tabular-fl">7. Tabular fraud FL</a>
+        <a href="#graph-fraud">8. Graph fraud</a>
+        <a href="#monitoring">9. Monitoring</a>
+        <a href="#verification">10. Verification</a>
+        <a href="#outputs">11. Output map</a>
+      </nav>
+    </aside>
+
+    <main>
+      <p class="eyebrow">Explainable Federated Learning</p>
+      <h1>Explainable-FL-MFA Execution Guide</h1>
+      <p>This guide describes the runnable workflow for this repository. It keeps the two-bank federated setup explicit: Bank A and Bank B receive disjoint data, train locally, and contribute updates to a shared model without sharing raw records.</p>
+
+      <p>The project has three related workflows:</p>
+      <ul>
+        <li><strong>Mouse dynamics authentication:</strong> biometric training and two-bank cross-silo FL with BiLSTM-CNN or Siamese-TCN.</li>
+        <li><strong>Tabular fraud detection:</strong> Flower-based federated simulation for IEEE-CIS or PaySim.</li>
+        <li><strong>Temporal graph fraud detection:</strong> centralized temporal GNN training and evaluation.</li>
+      </ul>
+
+      <h2 id="setup">0. Setup</h2>
+      <p>Open PowerShell in your cloned repository folder (the folder containing <code>pyproject.toml</code>) and run all commands there. Copy each command block as a whole; long lines may wrap visually. Windows Python 3.12 is a tested choice. Install Python and Git first. Internet access is needed for dependencies and, if applicable, for the authorized data source.</p>
+      <pre><code>if (-not (Test-Path .\pyproject.toml)) { throw "Open PowerShell in the repository root." }; python --version; if (-not (Test-Path .\.venv\Scripts\python.exe)) { python -m venv .venv; if ($LASTEXITCODE -ne 0) { throw "Could not create the virtual environment." } }; $env:Path = "$(Resolve-Path .\.venv\Scripts);$env:Path"; .\.venv\Scripts\python.exe -m pip --version; if ($LASTEXITCODE -ne 0) { .\.venv\Scripts\python.exe -m ensurepip --upgrade }; if ($LASTEXITCODE -ne 0) { throw "Could not install pip in the virtual environment." }; .\.venv\Scripts\python.exe -m pip install -e ".[dev]"; if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed." }</code></pre>
+      <p>The PATH change applies only to this PowerShell window; repeat it in a new window. It avoids activation-script execution-policy restrictions. The project declares Python 3.10 or later; dependency compatibility may vary by version. If <code>python</code> is not recognized, install Python and reopen PowerShell. A fresh install downloads substantial dependencies; allow time and disk space.</p>
+
+      <h2 id="source-data">1. Check source data</h2>
+      <p>The expected raw and processed locations are:</p>
+      <pre><code>data/raw/IEEE-CIS_FRAUD/
+data/raw/paysim/
+data/raw/mouse_dynamics_challenge/
+data/processed/ieee_cis_fraud/
+data/processed/paysim/
+data/processed/mouse_dynamics/</code></pre>
+      <p>For the biometric workflow only the mouse data is needed. If absent, restore its tracked DVC target only if your organization has provided and configured an authorized DVC remote and credentials:</p>
+      <pre><code>dvc remote list; dvc pull data\raw\mouse_dynamics_challenge.dvc; if ($LASTEXITCODE -ne 0) { throw "Mouse data restore failed; check DVC access or obtain the dataset." }</code></pre>
+      <p>There is no default remote in the current repository configuration. Otherwise obtain the dataset from its authorized source and place <code>training_files</code>, <code>test_files</code>, and <code>public_labels.csv</code> under <code>data\raw\mouse_dynamics_challenge</code>. Ask the dataset owner for access if needed. Verify:</p>
+      <pre><code>$Raw = "data\raw\mouse_dynamics_challenge"; foreach ($Item in @("training_files", "test_files", "public_labels.csv")) { if (-not (Test-Path (Join-Path $Raw $Item))) { throw "Missing mouse data: $Item" } }</code></pre>
+      <p>The fraud datasets are optional for the biometric workflow and need separate access. Do not publish credentials or private bank data. ETL, splitting and DVC restoration can replace existing files; back up existing data before rerunning.</p>
+
+      <h2 id="mouse-data">2. Prepare mouse-dynamics data</h2>
+      <h3>2.1 Run the mouse ETL pipeline</h3>
+      <pre><code>python -m app.data_engineering.pipelines.mouse_dynamics_pipeline</code></pre>
+      <p>The pipeline writes event-level and session-summary data under <code>data/processed/mouse_dynamics/</code>.</p>
+      <div class="notice"><code>is_illegal</code> is nullable test-session metadata, not a model input. Null means unknown, not legal. ETL provenance fields <code>is_illegal_known</code>, <code>label_source</code>, and <code>label_status</code> make this distinction auditable.</div>
+      <h3>2.2 Create the two biometric bank partitions</h3>
+      <pre><code>split-mouse-banks</code></pre>
+      <p>This creates bank-isolated event data used by the biometric clients. The bank filter must be applied before user/session splitting; do not manually combine the bank files after this step.</p>
+      <h3>2.3 Run mouse EDA</h3>
+      <p><code>run-mouse-eda</code> defaults to <code>--bank global</code> and only processes one bank per invocation. Run it once per bank to generate all three EDA reports:</p>
+      <pre><code>run-mouse-eda --bank global; run-mouse-eda --bank bank_a; run-mouse-eda --bank bank_b</code></pre>
+      <p>Each invocation writes figures, tables, and the summary report under <code>outputs/eda/&lt;bank_name&gt;/</code> (e.g. <code>outputs/eda/global/</code>, <code>outputs/eda/bank_a/</code>, <code>outputs/eda/bank_b/</code>).</p>
+
+      <h3 id="novelty-first-run">2.4 First-run novelty smoke workflow</h3>
+      <p>Finish setup, mouse ETL and <code>split-mouse-banks</code> first. EDA is optional. These examples assume the default bank split, with <code>user15</code> in Bank A and <code>user12</code> in Bank B. If your split differs, choose one target present in each bank and use those same IDs for every command below. Verify:</p>
+      <pre><code>$Split = Get-Content data\processed\mouse_dynamics\federated_split_summary.json -Raw | ConvertFrom-Json; if (-not $Split.constraints.exclusive_assignment -or $Split.constraints.user_overlap.Count -ne 0) { throw "Bank users overlap." }; if ("user15" -notin $Split.banks.bank_a.users -or "user12" -notin $Split.banks.bank_b.users) { throw "Choose targets from their respective bank user lists." }; foreach ($Bank in @("bank_a", "bank_b")) { if (-not (Test-Path "data\processed\mouse_dynamics\federated_data\$Bank\mouse_events.csv")) { throw "Missing $Bank events; run split-mouse-banks." } }</code></pre>
+      <p>Train both architectures with model seeds 42, 43 and 44, keeping split seed 42 fixed. Each run uses one round and one local epoch for a pipeline smoke test, not thesis-quality training. It can still take substantial time and disk space. The evaluator separately calibrates the global, blend and fine-tuned conditions for each bank and trains a bank-local independent anomaly model. Do not edit the data or settings between these runs.</p>
+      <p>The trainer can overwrite artifacts in an existing output root. This block refuses to start if its root exists; after any failure choose a new <code>$Root</code> and rerun the entire block. It does not resume a partial experiment.</p>
+      <pre><code>$Root = "outputs\biometric_novelty_beginner"; if (Test-Path -LiteralPath $Root) { throw "Choose a new output root; this one already exists." }; foreach ($Model in @("siamese_tcn", "bilstm_cnn")) { foreach ($Seed in @(42, 43, 44)) { $Run = "$Root\runs\$Model\seed_$Seed"; $Private = "$Root\private\$Model\seed_$Seed"; $Result = "$Root\results\$Model\seed_$Seed.json"; .\.venv\Scripts\python.exe -m app.agents.federated_learning.biometric.fl_trainer --model-type $Model --rounds 1 --local-epochs 1 --random-seed $Seed --split-seed 42 --heldout-validation-fraction 0.2 --bank-a-target-user-id user15 --bank-b-target-user-id user12 --personalization-mode none --skip-test-evaluation --output-root $Run; if ($LASTEXITCODE -ne 0) { throw "Training failed for $Model seed $Seed." }; .\.venv\Scripts\python.exe -m app.agents.federated_learning.biometric.matched_evaluation --run-root $Run --bank-a-target-user-id user15 --bank-b-target-user-id user12 --anomaly-root $Private --output $Result; if ($LASTEXITCODE -ne 0) { throw "Matched evaluation failed for $Model seed $Seed." } }; $Pairs = @(); foreach ($Seed in @(42, 43, 44)) { $Pairs += @("--run-root", "$Root\runs\$Model\seed_$Seed", "--result", "$Root\results\$Model\seed_$Seed.json") }; .\.venv\Scripts\python.exe -m app.agents.federated_learning.biometric.matched_summary @Pairs --expected-seeds "42,43,44" --output "$Root\results\$Model\summary.json"; if ($LASTEXITCODE -ne 0) { throw "Summary failed for $Model." } }</code></pre>
+      <p>Check <code>runs\&lt;architecture&gt;\seed_&lt;seed&gt;\federated_run_summary.json</code>, <code>results\&lt;architecture&gt;\seed_&lt;seed&gt;.json</code> and <code>results\&lt;architecture&gt;\summary.json</code> beneath <code>$Root</code>. Model and anomaly artifacts, scalers and thresholds remain in <code>private\&lt;architecture&gt;\seed_&lt;seed&gt;\bank_a</code> and <code>bank_b</code>; do not share or commit those directories. Each public summary checks the three source checkpoint hashes and excludes bank-private artifacts. The optional <code>summarize-biometric-novelty</code> manifest is only a plan; it does not train models or generate these results.</p>
+      <h3>2.5 View your generated results</h3>
+      <p>Start the dedicated dashboard from the repository root:</p>
+      <pre><code>.\.venv\Scripts\python.exe -m streamlit run src\app\ui\streamlit_biometric_app.py --server.port 8502 --server.address 127.0.0.1</code></pre>
+      <p>Open <code>http://127.0.0.1:8502</code> in a browser. In <strong>Biometric Test Center</strong> &gt; <strong>Novelty comparison</strong>, choose an architecture and replace its three prefilled paths with the corresponding seed-42 paths under <code>$Root</code>: source <code>runs\&lt;architecture&gt;\seed_42</code>, result <code>results\&lt;architecture&gt;\seed_42.json</code>, and bank-private root <code>private\&lt;architecture&gt;\seed_42</code>. Choose a bank and session, then <strong>Run / refresh novelty comparison</strong>. Switch model and policy; the same session remains selected. <strong>Presentation mode</strong> adds a diagram, training-session demonstration examples and a limitations panel; its evidence sources must also be set to your three generated pairs.</p>
+      <p>Under <strong>Federated Learning Outputs</strong> &gt; <strong>Experimental evidence</strong>, replace the prefilled source and result lists with one matching path per line, in seed order. Leave the dashboard running, open a second PowerShell window in the repository root, and print the lists for each architecture. Change <code>$Model</code> to <code>bilstm_cnn</code> for the other list. If you chose a different output root, replace it below with the same root:</p>
+      <pre><code>$Root = "outputs\biometric_novelty_beginner"; $Model = "siamese_tcn"; 42,43,44 | ForEach-Object { "$Root\runs\$Model\seed_$_" }; 42,43,44 | ForEach-Object { "$Root\results\$Model\seed_$_.json" }</code></pre>
+      <p>Copy the first three lines into the source-run field and the next three into the result field for that architecture; repeat for the other architecture. Presentation mode uses the same lists under <strong>Presentation evidence sources</strong>. Prefilled paths refer to optional local smoke artifacts and may not exist in a fresh clone; missing artifacts are unavailable.</p>
+      <div class="notice">These are validation-only smoke results: threshold selection and metrics use the same validation split. Seed percentiles are descriptive spread, not confidence intervals. Paired-session intervals hold fitted models and thresholds fixed, exclude and report single-class replicates, and do not capture between-identity uncertainty. Non-target source-test identities also occur in training, and test data was previously inspected; this is not unseen-impostor evidence. Dataset hashes are not recorded, so identical sessions across architectures cannot be proven. MFA/review are recommendations, not enforced controls. For final-test comparison, first freeze all decisions, use <code>--final-test</code> only with a source run that skipped test evaluation in every round, and write to new private and public paths; the previously inspected test slice is not fresh independent evidence. Training time is not recorded, and adaptive comparisons, split sensitivity and threshold sensitivity are not established by this smoke workflow.</div>
+
+      <h2 id="fraud-data">3. Prepare fraud data</h2>
+      <p>Run the existing dataset-specific ingestion and feature pipelines before splitting. The exact input files are controlled by the repository pipeline configuration and DVC artifacts.</p>
+      <p>Create deterministic entity-based Bank A and Bank B partitions for IEEE-CIS and PaySim:</p>
+      <pre><code>split-fraud-banks --dataset all --seed 42</code></pre>
+      <p>Run one dataset only when needed:</p>
+      <pre><code>split-fraud-banks --dataset ieee_cis_fraud --seed 42; split-fraud-banks --dataset paysim --seed 42</code></pre>
+      <p>Outputs are stored at:</p>
+      <pre><code>data/processed/ieee_cis_fraud/federated_data/bank_a/
+data/processed/ieee_cis_fraud/federated_data/bank_b/
+data/processed/paysim/federated_data/bank_a/
+data/processed/paysim/federated_data/bank_b/</code></pre>
+      <p>Each dataset writes <code>bank_split_summary.json</code>. Confirm <code>constraints.exclusive_assignment</code> is true before training.</p>
+
+      <h2 id="local-model">4. Train one biometric model locally</h2>
+      <p>Use these commands to validate a model and its data path before federated training. Replace the events path or target user when required by the local data layout.</p>
+      <pre><code>train-biometric-bilstm-cnn --target-user-id &lt;USER_ID&gt; --events-path data/processed/mouse_dynamics/mouse_events.csv --heldout-validation-fraction 0.2 --epochs 10</code></pre>
+      <pre><code>train-biometric-siamese-tcn --target-user-id &lt;USER_ID&gt; --events-path data/processed/mouse_dynamics/mouse_events.csv --heldout-validation-fraction 0.2 --epochs 10</code></pre>
+            <p>Use <code>--all-users</code> instead of <code>--target-user-id</code> for a batch of local models:</p>
+            <pre><code>train-biometric-bilstm-cnn --all-users --events-path data/processed/mouse_dynamics/mouse_events.csv --heldout-validation-fraction 0.2 --epochs 20</code></pre>
+            <p>Both standalone trainers accept <code>--heldout-validation-fraction 0.2</code>. Source-training sessions remain in training; target-user source-test sessions are split by session, and non-target impostor identities are assigned to either validation or final test. Impostor identities can overlap training, so this is not unseen-impostor evaluation. The fraction applies to target sessions and impostor identities; the overall validation session proportion can differ. Without the option, the strict unseen-impostor default fails on the current dataset because no unseen impostor identities exist. Standalone commands evaluate test data unless Siamese-TCN uses <code>--skip-test-evaluation</code>; the federated tuning workflow below also supports validation-only selection. Standalone outputs default to <code>artifacts/mouse_authentication/</code>.</p>
+      <p>Siamese-TCN selects the best epoch by validation EER using a genuine training-session reference and refreshes balanced pairs each epoch. F1 calibration is the default. Compare seeds with a fixed split and separate outputs:</p>
+      <pre><code>train-biometric-siamese-tcn --target-user-id user35 --events-path data\processed\mouse_dynamics\mouse_events.csv --heldout-validation-fraction 0.2 --epochs 20 --random-seed 7 --split-seed 42 --skip-test-evaluation --max-validation-far 0.01 --output-path outputs\siamese_validation_seed7\user35.pt</code></pre>
+      <p><code>--max-validation-far 0.01</code> is optional, not the default: it maximizes validation recall subject to at most 1% validation FAR; ties can produce a reject-all threshold above 1. It does not guarantee test FAR and can increase false rejects. Siamese standalone inference returns full-precision score and threshold. Checkpoint and metrics JSON record training diagnostics and calibration settings; <code>biometric_analysis.validation_operating_point</code> contains validation FAR and FRR. Validation-only runs save <code>final_test</code> and <code>final</code> as null and omit test curves. Keep final test untouched during selection, then run the chosen configuration once without <code>--skip-test-evaluation</code> (this retrains) on a fresh reserved test set; do not retune on that result. Previously inspected test results are not fresh. More genuine sessions and repeated seeds are needed to assess improvement. The federated trainer also supports an optional validation FAR cap. Siamese training honors <code>--contrastive-margin</code>; <code>--random-seed</code> seeds model and pair randomness, while <code>--split-seed</code> fixes the split independently (default: the random seed).</p>
+      <p>Use <code>--all-users</code> for a batch of local user models. Standalone outputs default to <code>artifacts/mouse_authentication/</code>.</p>
+      <p>Federated Siamese-TCN references and anomaly baselines use genuine training sessions only. New federated runs save a bank-local scaler fitted on all local training sessions, including impostors; calibration and verification share its scaling, clipping and padding.</p>
+
+      <h2 id="biometric-fl">5. Run the canonical two-bank biometric FL experiment</h2>
+      <p>The default experiment is a three-round cross-silo simulation with exactly two clients: <code>bank_a</code> and <code>bank_b</code>.</p>
+      <p>The examples in this section evaluate test data each round unless <code>--skip-test-evaluation</code> is added. For the novelty workflow, use section 2.4 instead and keep test evaluation disabled during model selection.</p>
+      <h3>Validation-only FRR comparison</h3>
+      <p>F1 and <code>clip_noise</code> remain the defaults. Compare trainable parameter-update clipping without scoring test data:</p>
+      <pre><code>.\.venv\Scripts\python.exe -m app.agents.federated_learning.biometric.fl_trainer --model-type siamese_tcn --rounds 3 --local-epochs 3 --random-seed 7 --split-seed 42 --heldout-validation-fraction 0.2 --secure-mode update_clip_noise --max-validation-far 0.05 --personalization-mode none --skip-test-evaluation --output-root outputs\biometric_fl_frr_update_seed7</code></pre>
+      <p>For a matched baseline use <code>--secure-mode clip_noise</code> and a distinct output root, keeping other arguments fixed. Repeat model seeds while fixing <code>--split-seed</code>; vary targets with <code>--bank-a-target-user-id</code> and <code>--bank-b-target-user-id</code>. The 5% FAR cap is illustrative, not a deployment target. Without the cap, F1 remains the threshold objective. A validation cap may reject all and does not guarantee test FAR. Read per-bank validation FAR, FRR, recall and EER from the run summary. Do not run the policy test evaluator during selection. The new mode clips/noises trainable parameter deltas and averages BatchNorm buffers separately; both aggregation modes are simulations, not cryptographic or differential-privacy guarantees.</p>
+      <p>New <code>round_&lt;n&gt;\bank_a\thresholds.json</code> and Bank B equivalents store bank-training scalers for calibration and runtime, including valid-length masking and clipping. In strict split mode the enrollment reference excludes genuine training sessions reserved for validation, using the recorded split seed. Thresholds are calibrated for the central model and one bank target, not every local model or user; the UI warns for local models. The policy evaluator rejects new runs if reconstructed training scalers no longer match the saved calibration scalers. Legacy artifacts retain their earlier runtime behavior and show a preprocessing-mismatch warning; retrain and recalibrate in a new output root. Do not treat legacy demo scores or historical test results as evidence of corrected scoring.</p>
+      <pre><code>train-biometric-federated-fl --model-type siamese_tcn --rounds 3 --local-epochs 2 --heldout-validation-fraction 0.2 --random-seed 42 --output-root outputs/federated_learning --secure-mode clip_noise --secure-max-norm 10.0 --secure-sigma 0.001 --personalization-mode blend --personalization-alpha 0.7 --debug</code></pre>
+        <p>By default, the central model uses random initialization created by the FL server. Bank A and Bank B receive the same initial model state. Use a separate output root for the primary random-initialized baseline:</p>
+        <pre><code>train-biometric-federated-fl --model-type siamese_tcn --rounds 3 --local-epochs 2 --heldout-validation-fraction 0.2 --random-seed 42 --output-root outputs/biometric_fl_siamese_tcn_random --debug</code></pre>
+        <p>For an optional pretrained comparison, provide a compatible checkpoint explicitly and use a different output root:</p>
+      <pre><code>train-biometric-federated-fl --model-type siamese_tcn --pretrained-checkpoint path\to\approved_public_checkpoint.pt --rounds 3 --local-epochs 2 --heldout-validation-fraction 0.2 --output-root outputs/biometric_fl_siamese_tcn_pretrained --debug</code></pre>
+      <p>The run summary records <code>initialization_type</code> as <code>random</code> or <code>pretrained</code>. Pretrained initialization never silently discovers an older checkpoint. Do not initialize from a model trained only on Bank A or Bank B. Exactly two clients participate.</p>
+      <p>Run the BiLSTM-CNN variant with the same bank isolation and round lifecycle:</p>
+      <pre><code>train-biometric-federated-fl --model-type bilstm_cnn --rounds 3 --local-epochs 2 --heldout-validation-fraction 0.2 --random-seed 42 --output-root outputs/federated_learning_bilstm_cnn --personalization-mode blend --personalization-alpha 0.7 --debug</code></pre>
+      <p>The PowerShell wrapper provides the same canonical run:</p>
+      <pre><code>.\scripts\run_biometric_fl.ps1 -ModelType bilstm_cnn -Rounds 3 -LocalEpochs 2 -Debug</code></pre>
+      <p>Each round follows this order:</p>
+      <ol>
+        <li>The server broadcasts the current global model.</li>
+        <li>Bank A and Bank B train only on their own data.</li>
+        <li>Optional update defense checks and secure-aggregation transforms run.</li>
+        <li>FedAvg combines accepted updates using sample counts.</li>
+        <li>Each bank is evaluated with a threshold calibrated for that round; test evaluation is skipped if <code>--skip-test-evaluation</code> is set.</li>
+        <li>Optional personalized bank models are saved separately from the global model.</li>
+      </ol>
+      <p>Expected output shape:</p>
+      <pre><code>outputs/federated_learning/
+  federated_run_summary.json
+  round_1/
+    bank_a/{model.pt,metrics.json,thresholds.json,diagnostics.json}
+    bank_b/{model.pt,metrics.json,thresholds.json,diagnostics.json}
+    global/{model.pt,metrics.json}
+  round_2/
+  round_3/</code></pre>
+      <p>Use <code>--disable-secure-aggregation</code> to run a plain FedAvg baseline. Security experiments are opt-in:</p>
+      <pre><code>train-biometric-federated-fl --enable-security-defense --enable-poisoning --poisoning-bank bank_b --poisoning-rate 0.1 --heldout-validation-fraction 0.2 --debug</code></pre>
+      <div class="notice">The secure aggregation implementation is a reproducible simulation using clipping and/or Gaussian noise; it is not production cryptography.</div>
+
+      <h3 id="policy-evaluation">5.1 Re-run the biometric policy experiment</h3>
+      <p>Use <code>--heldout-validation-fraction 0.2</code> to allocate target-user source-test sessions and non-target impostor identities between validation/calibration and final evaluation. Overall session proportions can differ from 20% / 80% because identities are assigned as whole groups. Target-user sessions are split by session, while non-target impostor identities are assigned wholly to either validation or final test. With four source-test impostor identities per bank, the deterministic split uses one for validation and three for final test. All four also occur in training, so this protocol does not support unseen-impostor generalization; it does keep validation and final-test impostor identities disjoint. The paired-session bootstrap intervals do not capture between-identity uncertainty.</p>
+      <div class="notice">The previous <code>outputs/biometric_policy_evaluation/policy_comparison.json</code> is marked superseded: the legacy selector duplicated target-user illegal test sessions in the impostor cohort. Do not cite its metrics.</div>
+      <p>First run a small predeclared learning-rate/weight-decay grid. Each run uses the same seed, three-round cap, 20-epoch local cap, validation-EER patience of 3, held-out split, and bank-local 10% validation review target. Test evaluation is disabled during model selection. Run each candidate separately:</p>
+      <pre><code>.\.venv\Scripts\python.exe -m app.agents.federated_learning.biometric.fl_trainer --model-type siamese_tcn --rounds 3 --local-epochs 20 --early-stopping-patience 3 --early-stopping-min-delta 0.001 --learning-rate 0.0003 --weight-decay 0.0001 --heldout-validation-fraction 0.2 --quality-review-rate 0.1 --random-seed 42 --output-root outputs/biometric_policy_tuning/lr_3e-4_wd_1e-4 --disable-secure-aggregation --personalization-mode none --skip-test-evaluation; .\.venv\Scripts\python.exe -m app.agents.federated_learning.biometric.fl_trainer --model-type siamese_tcn --rounds 3 --local-epochs 20 --early-stopping-patience 3 --early-stopping-min-delta 0.001 --learning-rate 0.001 --weight-decay 0.0001 --heldout-validation-fraction 0.2 --quality-review-rate 0.1 --random-seed 42 --output-root outputs/biometric_policy_tuning/lr_1e-3_wd_1e-4 --disable-secure-aggregation --personalization-mode none --skip-test-evaluation; .\.venv\Scripts\python.exe -m app.agents.federated_learning.biometric.fl_trainer --model-type siamese_tcn --rounds 3 --local-epochs 20 --early-stopping-patience 3 --early-stopping-min-delta 0.001 --learning-rate 0.001 --weight-decay 0.001 --heldout-validation-fraction 0.2 --quality-review-rate 0.1 --random-seed 42 --output-root outputs/biometric_policy_tuning/lr_1e-3_wd_1e-3 --disable-secure-aggregation --personalization-mode none --skip-test-evaluation</code></pre>
+      <p>Select the pair with the lowest mean Bank A/Bank B validation EER at the last common completed round, reading <code>rounds[].banks.&lt;bank&gt;.validation.eer</code> in each <code>federated_run_summary.json</code>. Do not select from test metrics. Each local trainer stops after 3 validation-EER epochs without at least <code>0.001</code> improvement and restores its best epoch; <code>training_diagnostics</code> records epochs run, best epoch, and stop reason.</p>
+      <p>Set the two variables below to the selected values, train a fresh model, and keep test evaluation disabled until the evaluator runs once:</p>
+      <pre><code>$SelectedLearningRate = 0.001; $SelectedWeightDecay = 0.0001; .\.venv\Scripts\python.exe -m app.agents.federated_learning.biometric.fl_trainer --model-type siamese_tcn --rounds 3 --local-epochs 20 --early-stopping-patience 3 --early-stopping-min-delta 0.001 --learning-rate $SelectedLearningRate --weight-decay $SelectedWeightDecay --heldout-validation-fraction 0.2 --quality-review-rate 0.1 --random-seed 42 --output-root outputs/biometric_policy_source_corrected --disable-secure-aggregation --personalization-mode none --skip-test-evaluation; .\.venv\Scripts\python.exe -m app.agents.federated_learning.biometric.policy_experiment --run-root outputs/biometric_policy_source_corrected --output-root outputs/biometric_policy_evaluation_corrected</code></pre>
+      <p>The validation-derived bank-local event-count cutoff targets about 10% review on validation; the final-test review rate may differ. A pre-run raw-count audit (not an authentication result) predicts nonzero final-test review in both banks: 8.4% for Bank A and 11.6% for Bank B after validation calibration; the evaluator must confirm these on the fresh run. The evaluator compares similarity-only, similarity plus local anomaly veto, full three-signal policy, and high-similarity override ablation on identical final-test sessions. It reports per-bank and combined precision, recall, F1, FAR/FRR, raw-similarity EER/ROC-AUC, review/coverage, and paired intervals. The output declares that impostor identity separation is validation-vs-final-test only. The bank data has no independent <code>is_outlier</code> labels, so outlier precision/recall remain unavailable.</p>
+      <p>The corrected comparison is written to <code>outputs/biometric_policy_evaluation_corrected/policy_comparison.json</code>. Profiles and bank thresholds remain bank-local and are excluded from this JSON and global checkpoints. Direct-export tests in this in-process simulation are not cryptographic privacy or protection against model-update inference.</p>
+
+      <h2 id="biometric-test">5.2 Test the biometric models in Streamlit</h2>
+      <p>Start the dashboard:</p>
+      <pre><code>python -m streamlit run src/app/ui/streamlit_app.py --server.port 8501 --server.address 127.0.0.1</code></pre>
+      <p>Open <strong>Biometric Test Center</strong> and choose the model architecture, central or bank-local scope, bank partition, enrolled user, and an existing mouse session. Select available random and pretrained run artifacts to score the same session. The page scores any available run and labels a missing comparison as unavailable, then displays each result's decision, raw score, validation-calibrated confidence, threshold, confidence margin, initialization type, model round, and artifact path. Legacy artifacts without calibration use identity confidence and are labeled accordingly.</p>
+      <p>The Test Center and policy evaluator select the last completed round recorded in <code>federated_run_summary.json</code>, not higher-numbered directories left by an older run. Legacy runs without a summary fall back to the highest round directory with a warning. A missing recorded round or bank threshold is an error. Restart Streamlit after updating the code; scoring is refreshed on each verification. Raw score, threshold, and margin show nine decimal places so close values remain distinguishable; this precision does not establish model quality.</p>
+      <p>The separate <strong>Final recommendation</strong> is a demonstration, not the raw-score biometric policy. Confidence below the block cutoff gives <code>block</code>, below the allow cutoff gives <code>trigger_mfa</code>, and at or above it gives <code>allow</code>. Low quality overrides the bands to <code>manual_review</code>; the <strong>Simulate insufficient session quality</strong> checkbox demonstrates this without changing the actual quality result. Simulated failed MFA overrides everything to <code>block</code>. No action is enforced. Adjustable standard cutoffs are 0.5 and 0.9. For the central <code>biometric_fl_siamese_tcn_random</code> run, the selected-by-default historical round-3 demo preset uses 0.04/0.042561 for Bank A and 0.06/0.0693253 for Bank B. These bands were tailored to inspected examples, not validation data, may not work after retraining, and apply to both comparison runs. They are not security thresholds.</p>
+      <p>Select <strong>Calculate SHAP feature explanations (slower)</strong> before verification to compute approximate local Kernel SHAP contributions to confidence for whole input channels relative to genuine enrollment-training channel means. The baseline plus signed contributions reconstructs confidence. Masked combinations may be unrealistic; the contributions are not causal and do not explain quality or simulated-MFA overrides. Legacy identity confidence and preprocessing warnings still apply.</p>
+      <p>For Phase 2 select <strong>Novelty comparison</strong> in the existing Test Center. Choose architecture, source run directory, matched per-seed JSON and bank-private artifact root, then bank and session owner/session. The enrolled target comes from the source run and may differ from the session owner. Select <strong>Run / refresh novelty comparison</strong>; switch global, bank blend and bank fine-tune or authentication-only, independent-anomaly and anomaly-plus-quality policies without changing the selected session. Cards show raw score, calibrated confidence, independent reconstruction error and a demo-only recommendation with a rule trace. Each condition uses its own validation-calibrated threshold; anomaly error is not a probability. Missing or incompatible artifacts are reported rather than substituted.</p>
+      <p>The source checkpoint is checked against the matched JSON. Legacy private artifacts lack complete provenance, so their linkage is unverified and the validation quality cutoff is reconstructed locally. New private artifacts record provenance and the cutoff. Neither proves that the dataset is unchanged.</p>
+      <p>Prefilled Siamese-TCN paths are <code>outputs\biometric_novelty_phase1_smoke_siamese_seed42</code>, <code>outputs\biometric_novelty_phase1_smoke_results_v2\siamese_tcn_seed42.json</code> and <code>outputs\biometric_novelty_phase1_smoke_private_v2\siamese_tcn_seed42</code>. BiLSTM-CNN uses <code>outputs\biometric_novelty_phase1_smoke_bilstm_cnn_seed42</code>, <code>outputs\biometric_novelty_phase1_smoke_results_v2\bilstm_cnn_seed42.json</code> and <code>outputs\biometric_novelty_phase1_smoke_private_v2\bilstm_cnn_seed42</code>. These one-round, one-epoch validation-only smoke tests are not final evidence. Test data has already been inspected and impostor identities occur in training. The in-process simulation does not enforce MFA or access decisions.</p>
+      <p>For Phase 3 launch the dedicated dashboard:</p>
+      <pre><code>.\.venv\Scripts\python.exe -m streamlit run src\app\ui\streamlit_biometric_app.py --server.port 8502 --server.address 127.0.0.1</code></pre>
+      <p>Open <strong>Federated Learning Outputs</strong> &gt; <strong>Experimental evidence</strong>. Supply expected model seeds and one source run directory and matched public result JSON per seed in the same order. Defaults use seeds 42, 43 and 44 from <code>outputs\biometric_novelty_phase1_smoke_results_v2</code>; the first Siamese run is <code>outputs\biometric_novelty_phase1_smoke_siamese_seed42</code>, while remaining Siamese and BiLSTM-CNN runs use <code>outputs\biometric_novelty_phase1_smoke_&lt;architecture&gt;_seed&lt;seed&gt;</code>. The view recomputes aggregates from source/result pairs and checks seed, run configuration and global-checkpoint hashes; missing or incompatible sets are unavailable.</p>
+      <p>Choose a bank and architecture to see policy FAR, FRR, MFA, manual review and non-review coverage, personalisation results, per-seed metrics and paired-delta plots. Policy FAR/FRR compare immediate allow against non-allow, so MFA and review are both non-allow. Seed-percentile whiskers are descriptive spread, not confidence intervals. Paired-session bootstrap intervals hold fitted models and thresholds fixed, exclude and report single-class replicates, and do not capture between-identity uncertainty. Compatible architecture configurations are displayed descriptively: without dataset hashes, identical sessions cannot be verified. Checkpoint size includes serialized metadata; training time is unavailable. Prefilled results are validation-only smoke tests, not final evidence; MFA and review are unenforced recommendations.</p>
+      <p>For Phase 4 open <strong>Biometric Test Center</strong> &gt; <strong>Novelty comparison</strong> and enable <strong>Presentation mode</strong>. The diagram shows in-process Bank A/B aggregation; the limitations panel explains that unseen-impostor detection is not established and MFA/review are not enforced. The curated selector offers deterministic enrolled-owner and different-owner training examples when available; these are demonstrations, not generalisation evidence or guaranteed outcomes. Select <strong>Use demonstration example</strong>, then <strong>Run / refresh novelty comparison</strong>. Existing bank, owner, session, model and policy controls remain available.</p>
+      <p>The evidence strip reports comparison-file presence (not compatibility), selected-model calibration only after successful scoring, and completed seed count, evaluation split, split seed and identity protocol for an explicitly supplied complete matched set. Configure seeds and ordered source/result paths under <strong>Presentation evidence sources</strong>; the selected comparison pair must belong to that set. Defaults use the Phase 3 seeds 42, 43 and 44 validation-only smoke artifacts. Missing or incompatible evidence is unavailable; dataset identity and exact sessions are not verified. Legacy calibration provenance warnings remain applicable.</p>
+      <p>For Phase 5 run the focused dashboard and matched-evaluation checks:</p>
+      <pre><code>$env:PYTHONDONTWRITEBYTECODE = '1'; .\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider tests\unit\test_matched_comparison_page.py tests\unit\test_matched_evidence_page.py tests\unit\test_matched_evidence_data.py tests\unit\test_matched_inference.py tests\unit\test_matched_evaluation.py tests\unit\test_matched_summary.py</code></pre>
+      <p>In the dashboard exercise both architectures and banks: select a demonstration example, refresh scoring, and switch model and policy while checking that the session remains selected. Inspect unavailable states by entering a missing artifact path; restore the original path afterward. The tests verify model-specific calibration, missing and mixed private artifacts, and chart values against synthetic matched source results. Prefilled real runs remain validation-only smoke tests, not final-test evidence.</p>
+      <div class="notice">This is a visual demonstration workflow over existing processed mouse-dynamics data. It does not provide real banking authentication, account access, or production security.</div>
+
+      <h2 id="http-fl">6. Run biometric FL through HTTP</h2>
+      <p>The optional HTTP mode exposes the same two-bank trainer behind FastAPI. The server owns the orchestration and still enforces Bank A/Bank B isolation inside the trainer; it is an API process boundary, not production distributed networking.</p>
+      <p>Start the API:</p>
+      <pre><code>.\scripts\run_api.ps1</code></pre>
+      <p>Check it:</p>
+      <pre><code>Invoke-RestMethod http://127.0.0.1:8000/health</code></pre>
+      <p>Start a three-round run through the API:</p>
+      <pre><code>$body = @{ rounds = 3; local_epochs = 2; model_type = "bilstm_cnn"; random_seed = 42; output_root = "outputs/federated_learning_api"; personalization_mode = "blend"; personalization_alpha = 0.7 } | ConvertTo-Json; Invoke-RestMethod -Uri http://127.0.0.1:8000/fl/biometric/run -Method Post -ContentType "application/json" -Body $body</code></pre>
+      <p>The run is synchronous and returns the same summary written to <code>federated_run_summary.json</code>.</p>
+
+      <h2 id="tabular-fl">7. Run tabular fraud FL</h2>
+      <p>The tabular workflow uses Flower's in-process simulation. It supports vertical feature partitioning and horizontal row partitioning.</p>
+      <p>IEEE-CIS:</p>
+      <pre><code>fl-tabular-sim --dataset ieee_cis --partition-mode horizontal --rounds 3 --num-clients 2 --output-dir artifacts/federated_learning</code></pre>
+      <p>PaySim:</p>
+      <pre><code>fl-tabular-sim --dataset paysim --partition-mode horizontal --rounds 3 --num-clients 2 --output-dir artifacts/federated_learning_paysim</code></pre>
+      <p>The simulation writes federated metrics, global model artifacts, partition metadata, and SHAP summaries under the selected output directory.</p>
+
+      <h2 id="graph-fraud">8. Run temporal graph fraud training</h2>
+      <p>The temporal GNN path is a separate centralized graph workflow. It uses the processed graph features and writes model and metric artifacts under the configured output location.</p>
+      <pre><code>train-graph-fraud --help</code></pre>
+      <p>Use the dataset and configuration arguments shown by the installed CLI for the selected graph experiment.</p>
+
+      <h2 id="monitoring">9. Explainability and monitoring</h2>
+      <p>Biometric round metrics, bank-local thresholds, diagnostics, and the run manifest are stored with the federated outputs. Global round artifacts contain the shared model and global metrics, not bank-specific thresholds. The corrected policy comparison is stored in <code>outputs/biometric_policy_evaluation_corrected/policy_comparison.json</code>. Tabular FL stores SHAP artifacts alongside its federated results.</p>
+      <p>To inspect the available FL runs in the monitoring UI:</p>
+      <pre><code>python -m streamlit run src/app/ui/streamlit_app.py --server.port 8501 --server.address 127.0.0.1</code></pre>
+      <p>Open the <strong>FL Security Monitoring</strong> page and select a run under <code>outputs/</code>. The page can display weighted global metrics, per-bank ROC-AUC/EER trajectories, thresholds, diagnostics, and security events when those artifacts exist.</p>
+
+      <h2 id="verification">10. Verification</h2>
+      <p>Run the test suite:</p>
+      <pre><code>python -m pytest</code></pre>
+      <p>For a fast syntax check:</p>
+      <pre><code>python -m compileall -q src</code></pre>
+      <p>When using the repository virtual environment, the equivalent Windows command is:</p>
+      <pre><code>.\.venv\Scripts\python.exe -m py_compile src\app\agents\federated_learning\biometric\fedavg_server.py src\app\agents\federated_learning\biometric\fl_trainer.py src\app\agents\federated_learning\biometric\inference_service.py src\app\ui\biometric_fl_page.py src\app\ui\streamlit_app.py</code></pre>
+      <p>Validate the policy evaluation entry point:</p>
+      <pre><code>.\.venv\Scripts\python.exe -m app.agents.federated_learning.biometric.policy_experiment --help</code></pre>
+      <p>Create the novelty-experiment manifest for independent anomaly, bank personalisation, and uncertainty-aware repeated-seed runs:</p>
+      <pre><code>summarize-biometric-novelty --architecture siamese_tcn --model-seeds 42,43,44 --split-seeds 42 --personalisation global,blend,finetune --output outputs/biometric_novelty_comparison/manifest.json</code></pre>
+      <p>The manifest is a plan, not a completed experiment. Use validation-only FL runs with <code>--skip-test-evaluation</code> during model selection. Independent anomaly models and their scalers and thresholds remain bank-local. Paired-session bootstrap intervals exclude and report single-class replicates; seed percentiles describe observed spread, not confidence intervals. The previously inspected test slice is not a fresh independent test and does not establish unseen-impostor performance.</p>
+      <p>For a completed validation-only run with explicit target users, evaluate global, blend and fine-tuned models and independent anomaly policies on matched validation sessions (replace paths and target users for your run):</p>
+      <pre><code>.\.venv\Scripts\python.exe -m app.agents.federated_learning.biometric.matched_evaluation --run-root outputs\biometric_novelty_phase1_smoke_siamese_seed42 --bank-a-target-user-id user15 --bank-b-target-user-id user12 --anomaly-root outputs\novelty_example_private --output outputs\novelty_example\validation.json; .\.venv\Scripts\python.exe -m app.agents.federated_learning.biometric.matched_summary --help</code></pre>
+      <p>The private root contains each bank's independently calibrated models, scalers and anomaly model; the public JSON contains aggregate metrics only. The evaluator defaults to validation; <code>--final-test</code> requires a run without per-round test evaluation and should be used only after all choices are frozen. The summary requires three distinct matched seeds and verifies each global checkpoint hash.</p>
+      <p>Validation thresholds and validation metrics use the same split, so validation results are for development, not unbiased final-test performance. One-round, one-epoch smoke summaries for both architectures and three seeds are in <code>outputs\biometric_novelty_phase1_smoke_results_v2</code>; they are not final results.</p>
+      <p>For a minimal FL smoke run:</p>
+      <pre><code>train-biometric-federated-fl --rounds 1 --local-epochs 1 --heldout-validation-fraction 0.2 --model-type siamese_tcn --output-root outputs/federated_learning_smoke --personalization-mode none</code></pre>
+      <p>Check the following before considering a run valid:</p>
+      <ul>
+        <li>Both banks have data and produce per-round artifacts.</li>
+        <li>Bank A and Bank B have no overlapping users/entities according to the relevant split summary.</li>
+        <li>Every round contains global and bank-local metrics.</li>
+        <li>Bank thresholds used for test evaluation are persisted under that bank; global round artifacts do not contain bank thresholds.</li>
+        <li>The policy comparison JSON contains aggregate/per-bank metrics and no raw sessions, user/session IDs, or profile payloads.</li>
+        <li>The global model is distinct from optional personalized bank models.</li>
+        <li>Repeating a run with the same seed reproduces the deterministic split and non-noisy metrics.</li>
+      </ul>
+
+      <h2 id="outputs">11. Output map</h2>
+      <pre><code>data/raw/                         Source datasets
+data/processed/                  ETL and bank-split data
+artifacts/                       Trained model and explainability artifacts
+outputs/federated_learning/      Two-bank biometric FL rounds
+outputs/biometric_policy_tuning/       Validation-only hyperparameter runs
+outputs/biometric_policy_source_corrected/ Fresh source model for policy evaluation
+outputs/biometric_policy_evaluation_corrected/ Corrected policy metrics JSON
+artifacts/federated_learning/    Tabular Flower FL artifacts
+outputs/eda/&lt;bank_name&gt;/          Mouse EDA figures, tables, reports
+mlruns/                           MLflow tracking data</code></pre>
+      <p>Run the smallest relevant workflow first, verify its outputs, and then move to federated training. Do not merge bank directories or evaluate a bank model against the other bank's raw data.</p>
+    </main>
+  </div>
+</body>
+</html>

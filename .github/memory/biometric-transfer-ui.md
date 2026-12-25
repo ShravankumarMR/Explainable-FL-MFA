@@ -1,0 +1,25 @@
+# Biometric Transfer Learning and Test Center
+
+- New federated `thresholds.json` bank artifacts store the scaler fitted to the bank training split. Test Center applies the saved scaler and training-time valid-length clipping/padding to both query and genuine enrollment; legacy artifacts preserve prior scoring with a visible and logged mismatch warning. Existing runs must be retrained and recalibrated for aligned scoring.
+- Strict-mode runtime enrollment reproduces the genuine training subset using the saved split metadata, without enrolling validation sessions. Bank thresholds are calibrated for the central model and one target; local-model selection warns that the threshold was not calibrated for it.
+- Test Center and policy evaluation select the highest completed round listed in `federated_run_summary.json`; older extra `round_*` directories are ignored. Legacy roots without a summary use the highest round directory with a warning; missing recorded rounds or bank thresholds fail explicitly.
+- Test Center scores on each verification instead of caching results across model changes. Raw score, confidence, threshold and margin display nine decimal places; the existing biometric decision still uses raw score against the bank threshold.
+- A separate demo-only recommendation uses confidence bands: below block cutoff = block, below allow cutoff = trigger_mfa, otherwise allow. Low or simulated-low quality overrides the bands to manual_review and simulated failed MFA overrides everything to block. Default cutoffs are 0.5 and 0.9; the selectable historical round-3 preset is selected by default for the matching central random Siamese run, with Bank A cutoffs 0.04/0.042561 and Bank B 0.06/0.0693253. These presets were tailored to inspected examples, are not validated, may not survive retraining, and also apply to any comparison run. No action is enforced.
+- Optional Kernel SHAP masks each entire input channel relative to means from that user's genuine training enrollment. It reports approximate signed contributions to calibrated confidence, not causal effects or reasons for quality/MFA overrides. Synthetic masked sessions can be unrealistic; calculate on demand.
+- Central initialization is implemented in `src/app/agents/federated_learning/biometric/fedavg_server.py` with strict state-dict compatibility checks.
+- The default trainer architecture is Siamese-TCN and the default base artifact is the latest global checkpoint under `outputs/biometric_fl_siamese_tcn/`.
+- The trainer still creates exactly two local clients: `bank_a` and `bank_b`; raw mouse events remain bank-local.
+- `src/app/agents/federated_learning/biometric/inference_service.py` loads central or bank-local round artifacts, derives genuine enrollment references, and returns score/threshold/decision metadata.
+- `src/app/ui/biometric_fl_page.py` is available from the Streamlit `Biometric Test Center` page and selects existing processed sessions rather than uploads.
+- Verification completed: touched modules compile; strict loading of `round_20/global/model.pt` loaded 48/48 keys; federated CLI exposes `--pretrained-checkpoint`.
+- End-to-end smoke check completed for a real Bank A session: central Siamese-TCN round 20 returned score `1.0`, threshold `0.5`, decision `Authenticated`.
+- The inference service derives the Siamese reference from the selected user's local enrollment sessions, avoiding a full-bank dataloader rebuild during UI scoring.
+- Pytest validation is currently blocked in `.venv` because `pytest` is not installed.
+- The legacy mixed Streamlit dashboard remains available; the dedicated biometric-only entrypoint is documented in `biometric-dashboard.md`.
+- Label semantics: nullable `is_illegal` is preserved as legality metadata; null is unknown, target-user test sessions with unknown legality are excluded from supervised evaluation, and non-target users remain impostors by identity.
+- Siamese inference now uses only resolved genuine enrollment sessions for normalization and reference embeddings; illegal and unknown target-user sessions cannot contaminate enrollment.
+- ETL now emits `is_illegal_known`, `label_source`, and `label_status` while preserving nullable `is_illegal`; temporary ETL validation passed for legal, illegal, and unknown sessions.
+- Real processed data contains 1,198,290 unknown event labels and 795 unknown session labels, all in the test split; training labels have no nulls.
+- FL run summaries now record `initialization_type` as `random` or `pretrained`; random initialization is the default and pretrained checkpoints must be explicit.
+- The Test Center can compare separately named random and pretrained run folders for the same sample and displays raw score, validation-calibrated confidence, threshold, and confidence margin. If either run is absent, it scores the available run and marks the missing comparison as unavailable.
+- New threshold artifacts include validation-only Platt calibration parameters; legacy artifacts fall back to identity confidence and are labeled accordingly.
