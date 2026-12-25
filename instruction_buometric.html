@@ -269,6 +269,8 @@ src/app/ui/
         <li><strong>3D view unavailable:</strong> install project dependencies so Plotly is available, then restart Streamlit.</li>
         <li><strong>Port in use:</strong> change <code>--server.port 8502</code> to another free port.</li>
       </ul>
+      <h2 id="thesis">13. M.Tech dissertation pipeline (thesis/)</h2>
+      <p>Independent of the mouse-dynamics pipeline; uses the public CMU keystroke data on CPU. From <code>thesis\</code> run <code>get_data.py</code>, <code>run_main.py</code>, <code>run_secagg.py</code>, <code>run_mfa.py</code>, <code>run_ablation.py</code>, <code>report.py</code>, <code>run_peruser.py</code> (all in <code>code\</code>), then <code>build_docx.py ..\dissertation\Dissertation.docx</code>, convert to PDF, <code>measure_pdf.py</code>, rebuild with <code>build\pages.json</code>, and <code>validate_docx.py</code>. Full commands are in <code>execution_instructions.md</code> section 12.</p>
     </main>
   </div>
 </body>

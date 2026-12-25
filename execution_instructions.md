@@ -732,4 +732,26 @@ outputs/eda/<bank_name>/          Mouse EDA figures, tables, reports
 mlruns/                           MLflow tracking data
 ```
 
+## 12. M.Tech dissertation pipeline (thesis/)
+
+The dissertation experiments are independent of the mouse-dynamics pipeline and use the public CMU keystroke data (CPU only). Run from `thesis\`:
+
+```powershell
+python code\get_data.py            # downloads data\cmu.csv (git-ignored)
+python code\run_main.py            # centralised / local / FedAvg / FedProx / DP, 5 seeds
+python code\run_secagg.py          # secure-aggregation simulation
+python code\run_mfa.py             # risk-based MFA simulation
+python code\run_ablation.py        # mu, local epochs, number of clients (3 seeds)
+python code\report.py              # results\summary.json and figures\
+python code\run_peruser.py         # per-user EER analysis
+python code\build_docx.py ..\dissertation\Dissertation.docx   # pass 1
+# convert to PDF (LibreOffice), then:
+python code\measure_pdf.py ..\dissertation\Dissertation.pdf     # writes build\pages.json
+python code\build_docx.py ..\dissertation\Dissertation.docx build\pages.json   # pass 2 (page numbers in Index/lists)
+python code\validate_docx.py       # margins, fonts, spacing, body pages >= 60, references >= 25, citation order
+```
+
+Outputs: `thesis/results/*.json`, `thesis/figures/*.png`, `dissertation/Dissertation.docx` and `.pdf`. Chapters are plain text in `thesis/text/`; references live in `thesis/code/refs.py`. Only measured results may appear in the text.
+
+
 Run the smallest relevant workflow first, verify its outputs, and then move to federated training. Do not merge bank directories or evaluate a bank model against the other bank’s raw data.

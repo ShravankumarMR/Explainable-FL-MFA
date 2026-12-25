@@ -1,0 +1,67 @@
+# INTRODUCTION
+
+## Background and Motivation
+
+A password is a secret that anyone can replay. Once it leaks through a phishing page, a credential-stuffing list or a shoulder glance, the system that accepted it cannot tell the thief from the owner. Multi-factor authentication (MFA) was introduced to close that gap by demanding evidence from more than one category: something known, something held and something that the user is or does. National guidance already treats the combination of a memorised secret with a second, independent authenticator as the baseline for any service holding sensitive data {nist2017}. What has changed in the last decade is the cost of the second factor. One-time codes over SMS can be intercepted, hardware tokens get lost, and every extra prompt shown to a legitimate customer is a small tax on patience that eventually turns into abandoned sessions and support calls.
+
+Behavioural biometrics offer a way to pay that tax less often. The rhythm with which a person types a password, the path of a mouse across a login form or the pressure of a finger on a touch screen is produced as a by-product of logging in, requires no extra hardware and is hard to imitate on demand. Keystroke dynamics is the oldest and best studied of these signals: the interval between pressing and releasing a key, and between consecutive keys, differs from person to person in a stable way {monrose2000}. A classifier trained on those intervals can therefore sit quietly behind the password field and contribute a continuous, passive risk score to the authentication decision, escalating to an explicit second factor only when the score looks wrong.
+
+The difficulty is that the data feeding such a classifier is intimate. Typing rhythm is a biometric identifier, it cannot be revoked and reissued the way a password can, and in many jurisdictions it falls under special protection rules for personal data {gdpr2016}. Organisations that would benefit most from pooling behavioural data, for example several banks that each see a different slice of the same customer population, are precisely the organisations that are least able to share it. Federated learning (FL) was proposed for this situation: each party keeps its raw records, trains on them locally and ships only model updates to a coordinating server, which averages them into a shared model {mcmahan2017}. The approach has been deployed at very large scale for next-word prediction on phones {hard2018} and is now the default vocabulary for privacy-aware machine learning in regulated industries {kairouz2021}.
+
+Moving the data protection problem from "raw records" to "model updates" does not make it disappear. Gradients can be inverted to reconstruct training samples {zhu2019dlg}, {geiping2020}, membership of a record in the training set can be inferred from model outputs {shokri2017}, and a single malicious participant can steer a global model towards a backdoor {bagdasaryan2020}. Two defensive techniques are usually attached to the basic protocol: differential privacy, which bounds how much any one participant can influence the released model {dwork2014}, and secure aggregation, which hides each individual update from the server so that only the sum is revealed {bonawitz2017}. Both come with costs in accuracy, bandwidth and engineering effort, and the size of those costs on behavioural-biometric data is not well documented.
+
+A second tension sits next to the first. Authentication decisions affect people directly: a legitimate user who is locked out, or asked to complete a step-up challenge on every login, will want to know why. Auditors and regulators ask the same question from the other side. This is the motivation for explainable models, where each decision is accompanied by an account of which inputs drove it. Attribution methods such as Integrated Gradients {sundararajan2017}, SHAP {lundberg2017} and LIME {ribeiro2016} supply that account for individual predictions. In a federated deployment, however, the model that makes the decision was never trained on a single coherent data set, and every participant may reasonably ask a further question that centralised work rarely needs to answer: *do the explanations I see for my customers agree with the explanations that my peers see for theirs, and do they survive the privacy mechanisms that protect us all?* If the answer is no, an explanation produced at one bank carries little information about the global model, and the explanation layer cannot be audited across organisational boundaries.
+
+This dissertation studies that intersection. It asks how a federated behavioural-biometric authenticator behaves when it is made private (differential privacy and secure aggregation), when it is made explainable (per-client attributions) and when it is embedded in a risk-based MFA policy, and it proposes measurement tools for the part of that question that I could not find a ready-made answer to: the agreement of explanations between clients.
+
+## Problem Statement
+
+Given a population of users whose typing-rhythm samples are partitioned across several organisations that cannot exchange raw samples, design and evaluate a federated authentication system that (i) verifies a claimed identity with an error rate close to what pooled training would give, (ii) can be hardened with differential privacy and secure aggregation at a quantified price, (iii) produces per-decision explanations whose agreement across organisations and robustness to privacy noise can be measured, and (iv) feeds a risk-based MFA policy that reduces the number of unnecessary second-factor challenges.
+
+The problem has a deliberately narrow technical core and a deliberately wide evaluation frame. The core is a small neural verifier trained by federated averaging on a public benchmark so that every number in this document can be reproduced from the code in the accompanying repository. The frame is wide because the practical value of such a system is decided by the interplay of accuracy, privacy, explainability and friction, and a study that optimises one of them in isolation tells the practitioner little.
+
+## Objectives
+
+The work pursues the following objectives.
+
+- To build a reproducible federated pipeline for keystroke-dynamics verification with user-disjoint clients and a trial protocol that treats centralised, local-only and federated models identically.
+- To compare centralised training, local-only training, FedAvg and FedProx under the same data splits, hyper-parameters and random seeds, and to report error rates with uncertainty.
+- To quantify the privacy-utility trade-off of client-level differential privacy implemented as update clipping with calibrated Gaussian noise, and to account for the privacy budget with Rényi differential privacy.
+- To implement a secure-aggregation simulation with dropout recovery, to verify that it is numerically exact, and to measure its overhead.
+- To define metrics for the cross-client consistency and the fidelity of feature attributions in a federated model, and to apply them to every training regime studied.
+- To embed the resulting scores in a risk-based MFA policy and measure the drop in step-up challenges and in successful attacks.
+- To state plainly which results support a claim, which do not, and where the evidence is too thin to decide.
+
+## Research Questions
+
+Five questions organise the experimental programme.
+
+**RQ1.** How much of the verification-error gap between local-only and centralised training does federated averaging recover when clients hold disjoint sets of users?
+
+**RQ2.** Does the proximal term of FedProx improve verification or explanation behaviour in this setting, where heterogeneity comes from disjoint identities rather than from drifting feature distributions?
+
+**RQ3.** At what price in verification error does client-level differential privacy buy a given (ε, δ) guarantee, and is that price acceptable for a federation of a handful of organisations?
+
+**RQ4.** Do per-client explanations of the global model agree with each other more than the explanations of independently trained local models, and how do privacy noise and the choice of training regime change that agreement?
+
+**RQ5.** Given a better biometric score, how much friction can a risk-based MFA policy remove without raising the attack success rate?
+
+## Scope and Delimitations
+
+The study uses one public data set of fixed-text keystroke timings, a single password typed by 51 volunteers in a laboratory protocol {killourhy2009}. It does not claim results for free-text typing, for mobile touch keyboards or for mouse dynamics. The earlier prototype of this project, a two-bank mouse-dynamics system with a BiLSTM-CNN and a Siamese temporal convolutional network, is described in Chapter 5 for context, but no figure from it is reported here because I did not re-run it under the protocol of this dissertation. Context signals used in the MFA simulation (device novelty, geographic velocity, time of day, address reputation) are synthetic; their generator is documented, and the corresponding results demonstrate a mechanism, not a field measurement. Finally, the secure-aggregation component is a simulation of the masking arithmetic and of dropout recovery; it is not a cryptographically hardened implementation and must not be deployed as one.
+
+## Summary of Contributions and Novelty
+
+The contributions are listed here in the order in which they are developed, and each is flagged with the strength of the claim. "To the best of my knowledge" refers to the literature surveyed in Chapter 2; absence of prior art in that survey is not proof of absence in general.
+
+1. **Cross-Client Explanation Consistency (CCEC).** A rank-based metric that measures how well the attribution profiles computed on different clients' data agree for one model (Section 4.5). Novel as a defined, reusable metric for federated models; the underlying ingredients (mean absolute attribution, Spearman correlation) are standard.
+2. **Explanation Consistency-Fidelity Score (ECFS).** A harmonic-mean composite of CCEC and a deletion-based fidelity gain, designed so that a model cannot score well by producing agreeing but uninformative explanations (Section 4.5). Novel in formulation; its practical discriminating power is modest in my data and is discussed honestly in Chapter 7.
+3. **Explanation behaviour under privacy mechanisms.** A measurement of how CCEC, fidelity and cross-seed attribution stability move as differential-privacy noise grows (Chapter 6). Novel as a measurement on this task.
+4. **A uniform trial-matrix protocol for federated verification.** A single score matrix over all (sample, claimed identity) pairs that lets a federated closed-set classifier, a centralised classifier and a bank of local models be scored on identical genuine and impostor trials with validation-fixed thresholds (Section 4.3). A methodological contribution; simple, but it removes a source of unfair comparison present in many reports.
+5. **Joint evaluation of accuracy, privacy, secure aggregation, communication, explainability and MFA friction in one code path**, with paired statistics over seeds (Chapters 5 and 6).
+6. **A risk-based MFA fusion experiment driven by federated scores**, which quantifies how step-up challenges fall as the biometric improves (Section 6.9). The context signals are synthetic, so this is a proof of mechanism.
+7. **Documented negative and null results**: FedProx brings no measurable gain here; client-level differential privacy at the tested scale yields only vacuous guarantees where accuracy is retained; the federated model is better than local-only training but does not close the gap to pooled training (Chapter 6).
+
+## Organisation of the Dissertation
+
+Chapter 2 reviews the literature on keystroke dynamics, federated learning, its privacy defences, explainability and risk-based authentication, and ends with the gaps the work addresses. Chapter 3 collects the technical background and notation. Chapter 4 formulates the problem, states the threat model and defines the framework and the two new metrics. Chapter 5 describes the implementation and its verification. Chapter 6 reports the experiments. Chapter 7 interprets the results, answers the research questions and discusses threats to validity. Chapter 8 concludes and outlines future work. The Annexure holds the configuration, code listings and reproduction commands.

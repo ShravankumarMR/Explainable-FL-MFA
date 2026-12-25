@@ -1,0 +1,98 @@
+# PROBLEM FORMULATION AND PROPOSED FRAMEWORK
+
+## Formal Problem Setting
+
+Let U = {1, …, N} be the set of enrolled users, with N = 51 in the experiments. A set of K organisations, called clients, partitions the users: user u belongs to exactly one client c(u), and client c holds every sample ever recorded for its own users U_c, so the U_c are disjoint and their union is U. Each sample is a pair (x, u) with x ∈ ℝ^d the timing vector and u the user who produced it. The samples are divided by recording session into training, validation and test portions, so that for every user the three portions come from different days.
+
+The goal is to produce a scoring function s(x, k) for any sample x and claimed identity k ∈ U, such that genuine trials score higher than impostor trials. Two constraints define the federated version of the problem. First, no client may transmit raw samples, so the training procedure can only exchange model parameters or functions of them. Second, a client c is only interested in claims k ∈ U_c, since it is the organisation that will be asked to authenticate its own customers; a claim for another organisation's customer never arrives at c. Impostor trials at client c, in contrast, can be drawn from the whole population, because anybody can attempt to claim a customer's identity.
+
+Four training regimes are compared.
+
+- *Centralised.* All training samples are pooled, a single 51-class model is trained, and the score for claim k is p_k(x). This is an upper bound that is not available in the federated scenario because it requires moving raw data.
+- *Local-only.* Each client trains a private model on its own users only, with |U_c| output classes. The score for a claim k ∈ U_c is that model's probability for k. This is the baseline that a client could achieve without any collaboration.
+- *Federated.* All clients jointly train a single 51-class model by FedAvg or FedProx with the exchange of parameters only; client c uses the global model for its own claims.
+- *Federated with privacy.* As above, with update clipping and Gaussian noise (client-level differential privacy), and optionally with secure aggregation.
+
+## Threat Model
+
+The adversaries considered are the following, and the corresponding defences are stated explicitly so that no property is credited to a mechanism that does not provide it.
+
+**Honest-but-curious server.** The aggregation server follows the protocol but would like to learn about the clients' data from the updates it receives. Secure aggregation hides individual updates from this adversary; without it, the server sees each client's delta in clear and can attempt gradient inversion {zhu2019dlg}. Neither mechanism hides the aggregate model, which is also available to every participant.
+
+**Curious participant or external consumer of the model.** A client, or anybody who can query the final model, may attempt membership inference {shokri2017}. Differential privacy bounds this risk through ε, but the experiments in Chapter 6 show what ε means at the scale studied.
+
+**Impostor at login.** An attacker who has the victim's password and tries to authenticate. The biometric score and the MFA policy defend against this adversary. The attacker is assumed to type naturally, without having learned the victim's rhythm, which is optimistic for strong adversaries (Section 7.5).
+
+**Malicious client.** A participant that poisons updates or inserts a backdoor {bagdasaryan2020} is outside the defended scope. Clipping bounds the magnitude of any update and therefore offers some incidental limitation, but no robustness claim is made.
+
+## The Uniform Trial-Matrix Protocol
+
+Reports comparing local, centralised and federated models often score each system differently: the local models are evaluated on their own users only, the global model on everybody, and impostors are drawn from whichever pool is convenient. The result is that numbers that look comparable are not. To avoid this, the evaluation in this dissertation is defined by a single object, the *score matrix*. For a set of N_s probe samples it is the N_s × N array M whose entry M[i, k] is the score assigned to the trial "sample i claims identity k". The column k of M is filled with the output that the system responsible for user k would produce: the shared model for the centralised and federated regimes, and the local model of client c(k) for the local-only regime. For the local regime, a probe from a user of another client is therefore fed to client c(k)'s model, as a real impostor would be.
+
+All metrics are computed from M and the true labels. For client c, the genuine trials are {(i, k): y_i = k, k ∈ U_c} and the impostor trials are {(i, k): y_i ≠ k, k ∈ U_c}. The client's EER and the error rates at its validation threshold are computed over those trials, and the reported figure for a method is the unweighted mean over clients. With 51 users, 50 test samples each, the test set has 2,550 genuine and 127,500 impostor trials. Treating all methods through M has three consequences worth stating. The comparison is by construction between the same trials; the local-only regime pays the price that its models were never trained against any foreign user; and closed-set identification accuracy, computed as the arg-max over columns of M, is meaningful only for the shared 51-class models, because probabilities from independently trained local models are not on a common scale. I therefore report identification accuracy for those models alone.
+
+Thresholds are fixed per client on the validation session as the point where FAR and FRR are equal, and then applied to the test session. This mirrors deployment, in which an operating point is chosen from enrolment data and not re-tuned on the data that will be judged.
+
+## Framework Architecture
+
+Figure @fig:framework shows the modules of the proposed framework and Figure @fig:pipeline the data flow of the experiments. Clients train locally; each update passes through an optional clipping-and-noise stage and an optional secure-aggregation masking stage before reaching the server; the server forms the sum and updates the global model. The trained model is then used in three ways: to score verification trials, to produce per-client explanations, and to feed the risk-based MFA policy.
+
+[[FIG framework | Proposed Federated Explainable Authentication Framework | 6.0]]
+
+[[FIG pipeline | Experimental Pipeline From Data to Evidence | 6.0]]
+
+The design principles are four. *Parity*: every method receives the same partition, initialisation and number of gradient steps. *Separation of concerns*: privacy mechanisms act only on the update vector, and explanation modules act only on trained models and held-out probes, so each can be toggled without touching the others. *Local explanation, central comparison*: attributions are computed on each client's own samples, but only aggregated importance vectors (31 numbers per client) are compared across clients, which is consistent with the privacy goal because no sample leaves a client. *Uncertainty by default*: each experiment is repeated over seeds that change the user partition, the initialisation and the batch order together.
+
+## Explanation Metrics
+
+### Per-Client Importance Profiles
+
+For a model f, client c and a genuine test sample x of user k ∈ U_c, let a(x) ∈ ℝ^d be the Integrated Gradients vector for the logit of claim k, computed against the zero baseline. The importance profile of client c is the normalised mean absolute attribution
+
+[[EQ g_c = ( Σ_{x ∈ T_c} |a(x)| ) / ( Σ_{x ∈ T_c} Σ_j |a_j(x)| ) ∈ Δ^{d−1} | ]]
+
+where T_c is the set of genuine test samples of client c and Δ^{d−1} is the probability simplex. The normalisation removes differences of overall attribution scale between clients and between models.
+
+### Cross-Client Explanation Consistency
+
+**Definition (CCEC).** The Cross-Client Explanation Consistency of a model f over clients 1, …, K is the mean pairwise Spearman rank correlation between the clients' importance profiles:
+
+[[EQ CCEC(f) = ( 2 / (K(K−1)) ) Σ_{c<c′} ρ_S( g_c , g_{c′} ) | ]]
+
+CCEC lies in [−1, 1]. A value near one says that every client, looking at its own customers, would name the same features as the most and least important, so that explanations from different organisations are mutually interchangeable. A value near zero says that the orderings are unrelated, so that an explanation obtained at one client says nothing about the model's behaviour at another. Two properties are worth stating. CCEC is invariant to any strictly increasing transformation of the profiles, hence to rescaling of attributions, and it is symmetric in the clients. It is not a measure of correctness: a model that ignores its input and gives identical meaningless attributions everywhere would score one. That weakness motivates the second metric.
+
+CCEC has two sources of variation that the metric does not separate: the data that each client holds (different users have different typing habits, and the model may truly rely on different features for different people) and the model itself (a model trained on different data from each client has different internal logic). For a single shared model the second source is absent, so CCEC measures the *natural heterogeneity of explanations over user groups*; for local-only models both sources contribute. This is why a comparison of CCEC between regimes must be interpreted with care, a point taken up in Section 7.3.
+
+### Fidelity Gain
+
+To guard against hollow consistency, a deletion test is added. For each genuine test sample x with attribution a(x), let T_m(x) be the m features with the largest positive attributions, and let x∖S denote x with the features in S replaced by the baseline value (zero in standardised space). The mean drop of the model's probability for the claimed identity,
+
+[[EQ Δ_top = E_x [ p_k(x) − p_k( x ∖ T_m(x) ) ] ,   Δ_rand = E_x E_R [ p_k(x) − p_k( x ∖ R ) ] | ]]
+
+is compared with the drop produced by deleting m features chosen uniformly at random (R is a random m-subset; five draws per sample). The *fidelity gain* is
+
+[[EQ FG = ( Δ_top − Δ_rand ) / Δ_top | ]]
+
+so FG = 1 when the random deletion has no effect while the attributed deletion destroys the evidence, FG = 0 when the attribution is no better than chance, and FG < 0 when it is worse. I use m = 5 of 31 features. The test is local to each client's data and computed from model outputs alone, so it adds no privacy exposure.
+
+### Explanation Consistency-Fidelity Score
+
+**Definition (ECFS).** The Explanation Consistency-Fidelity Score is the harmonic mean of the two ingredients, set to zero if either is non-positive:
+
+[[EQ ECFS = 2 · CCEC · FG / ( CCEC + FG )   if CCEC > 0 and FG > 0 ;   otherwise 0 | ]]
+
+The harmonic mean penalises imbalance: a high consistency cannot compensate for no fidelity, and the reverse. ECFS therefore rewards models whose explanations are both shared across clients and causally related to the model's output. It is a design choice, not a theorem, and the choice of the harmonic mean, of m and of the zero baseline are all adjustable parameters. Section 6.8 reports the metrics together with their components so that readers can apply their own weighting.
+
+### Cross-Seed Stability
+
+A complementary quantity, used descriptively, is the Spearman correlation between the *global* importance vectors (the mean of the client profiles) of two independently trained models that differ only in seed. It answers the reproducibility question: if the federation were run again, would the explanation of the model change? A high value is a prerequisite for auditing explanations over time.
+
+## Risk-Based MFA Policy
+
+The biometric score is combined with contextual signals in a small risk engine. For a login attempt with biometric logit s and context vector z (new device, geographic anomaly, unusual hour, address reputation), a logistic-regression fusion model fitted on validation trials gives a risk-adjusted score r(s, z). Two thresholds on r define three outcomes: allow when r ≥ t_allow, deny when r < t_deny, and *step up* to a second factor otherwise. The thresholds are set on validation trials, t_allow so that at most 0.5 per cent of impostor trials would be allowed outright and t_deny so that at most 2 per cent of genuine trials would be denied outright. The step-up challenge is modelled as a one-time-code exchange that a genuine user passes with probability 0.98 and an impostor with probability 0.05; these are assumptions and not measurements. The policy's outputs are the *attack success rate*, the fraction of impostor trials that end in access, and the *genuine final rejection rate* and *step-up rate*, which together describe friction.
+
+## Summary of Novel Elements
+
+Table @tab:novel lists every novel or potentially novel element introduced by this dissertation together with the evidence offered for it and its limitations.
+
+[[TAB novel | Novel and Potentially Novel Elements, Evidence and Limitations]]
