@@ -755,3 +755,16 @@ Outputs: `thesis/results/*.json`, `thesis/figures/*.png`, `dissertation/Disserta
 
 
 Run the smallest relevant workflow first, verify its outputs, and then move to federated training. Do not merge bank directories or evaluate a bank model against the other bank’s raw data.
+## 13. Two-bank live keystroke demo (demo/)
+
+From the repository root:
+
+```powershell
+pip install -r demo\requirements.txt
+python thesis\code\get_data.py
+python -m uvicorn demo.server:app --port 8000   # open http://127.0.0.1:8000
+python demo\test_demo.py                         # end-to-end check
+python demo\check_capture.py                     # browser capture formula check
+```
+
+See `demo/README.md` and `demo/VIVA_SCRIPT.md`.

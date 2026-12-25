@@ -426,6 +426,8 @@ python code\build_docx.py ..\dissertation\Dissertation.docx build\pages.json   #
 python code\validate_docx.py       # margins, fonts, spacing, body pages &gt;= 60, references &gt;= 25, citation order</code></pre>
       <p>Outputs: <code>thesis/results/*.json</code>, <code>thesis/figures/*.png</code>, <code>dissertation/Dissertation.docx</code> and <code>.pdf</code>. Chapters are plain text in <code>thesis/text/</code>; references live in <code>thesis/code/refs.py</code>. Only measured results may appear in the text.</p>
       <p>Run the smallest relevant workflow first, verify its outputs, and then move to federated training. Do not merge bank directories or evaluate a bank model against the other bank's raw data.</p>
+      <h2 id="demo">13. Two-bank live keystroke demo (demo/)</h2>
+      <p>From the repository root: <code>pip install -r demo\requirements.txt</code>, <code>python thesis\code\get_data.py</code>, then <code>python -m uvicorn demo.server:app --port 8000</code> and open <code>http://127.0.0.1:8000</code>. Checks: <code>python demo\test_demo.py</code> and <code>python demo\check_capture.py</code>. See <code>demo\README.md</code> and <code>demo\VIVA_SCRIPT.md</code>.</p>
     </main>
   </div>
 </body>
