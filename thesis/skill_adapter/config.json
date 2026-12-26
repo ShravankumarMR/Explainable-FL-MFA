@@ -1,0 +1,202 @@
+{
+  "title": "Explainable Federated Learning for Privacy-Preserving Multi-Factor Authentication",
+  "author": "Shravankumar Mudrebettu",
+  "enrollment": "MT24AAI146",
+  "department": "Electronics & Communication",
+  "specialization": "Executive M.Tech in Applied AI",
+  "supervisor": "Dr. Saugata Sinha",
+  "co_supervisor": "N/A",
+  "date": "January 2027",
+  "logo": null,
+  "text_dir": "../text",
+  "figures_dir": "../figures",
+  "listings_dir": "../code",
+  "build_dir": "build",
+  "refs_file": "../code/refs.py",
+  "tables_module": "make_config.py",
+  "abstract_file": "abstract.txt",
+  "ack_file": "ack.txt",
+  "annexure_file": "annexure.txt",
+  "chapters": [
+    {
+      "title": "Introduction",
+      "file": "ch1.txt"
+    },
+    {
+      "title": "Literature Review",
+      "file": "ch2.txt"
+    },
+    {
+      "title": "Background",
+      "file": "ch3.txt"
+    },
+    {
+      "title": "Problem Formulation and Proposed Framework",
+      "file": "ch4.txt"
+    },
+    {
+      "title": "Implementation",
+      "file": "ch5.txt"
+    },
+    {
+      "title": "Experiments and Results",
+      "file": "ch6.txt"
+    },
+    {
+      "title": "Discussion",
+      "file": "ch7.txt"
+    },
+    {
+      "title": "Conclusion and Future Work",
+      "file": "ch8.txt"
+    }
+  ],
+  "nomenclature": [
+    [
+      "AI",
+      "Artificial Intelligence"
+    ],
+    [
+      "CCEC",
+      "Cross-Client Explanation Consistency"
+    ],
+    [
+      "DD",
+      "Down-down keystroke latency"
+    ],
+    [
+      "DET",
+      "Detection Error Trade-off"
+    ],
+    [
+      "DP",
+      "Differential Privacy"
+    ],
+    [
+      "ECFS",
+      "Explanation Consistency-Fidelity Score"
+    ],
+    [
+      "EER",
+      "Equal Error Rate"
+    ],
+    [
+      "FAR",
+      "False Accept Rate"
+    ],
+    [
+      "FedAvg",
+      "Federated Averaging"
+    ],
+    [
+      "FedProx",
+      "Federated Proximal optimisation"
+    ],
+    [
+      "FG",
+      "Fidelity Gain"
+    ],
+    [
+      "FL",
+      "Federated Learning"
+    ],
+    [
+      "FRR",
+      "False Reject Rate"
+    ],
+    [
+      "GDPR",
+      "General Data Protection Regulation"
+    ],
+    [
+      "H",
+      "Key hold time"
+    ],
+    [
+      "IG",
+      "Integrated Gradients"
+    ],
+    [
+      "K",
+      "Number of clients"
+    ],
+    [
+      "LIME",
+      "Local Interpretable Model-agnostic Explanations"
+    ],
+    [
+      "MFA",
+      "Multi-Factor Authentication"
+    ],
+    [
+      "MLP",
+      "Multi-Layer Perceptron"
+    ],
+    [
+      "OTP",
+      "One-Time Password"
+    ],
+    [
+      "RDP",
+      "Rényi Differential Privacy"
+    ],
+    [
+      "SecAgg",
+      "Secure Aggregation"
+    ],
+    [
+      "SGD",
+      "Stochastic Gradient Descent"
+    ],
+    [
+      "SHAP",
+      "SHapley Additive exPlanations"
+    ],
+    [
+      "UD",
+      "Up-down keystroke latency"
+    ],
+    [
+      "XAI",
+      "Explainable Artificial Intelligence"
+    ],
+    [
+      "C",
+      "Clipping bound (l2 norm) for client updates"
+    ],
+    [
+      "E",
+      "Number of local epochs per round"
+    ],
+    [
+      "R",
+      "Number of communication rounds"
+    ],
+    [
+      "δ",
+      "Failure probability of an (ε, δ)-DP guarantee"
+    ],
+    [
+      "ε",
+      "Privacy-loss parameter"
+    ],
+    [
+      "μ",
+      "Proximal coefficient of FedProx"
+    ],
+    [
+      "σ",
+      "Noise multiplier of the Gaussian mechanism"
+    ]
+  ],
+  "placeholders": {
+    "ABLATION": "ch6_ablation.txt"
+  },
+  "publications_text": "No papers based on this work had been published at the time of submission. Findings of Chapters 4 and 6 (the explanation-consistency metrics, the explanation behaviour under differential privacy and the uniform trial-matrix protocol) are intended for submission to a peer-reviewed venue.",
+  "requirements": {
+    "min_body_pages": 60,
+    "min_refs": 25,
+    "min_words": 20000,
+    "min_captions": 30
+  }
+}
