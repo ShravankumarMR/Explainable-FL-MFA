@@ -1,0 +1,5 @@
+I express my sincere gratitude to my supervisor, Dr. Saugata Sinha, Department of Electronics & Communication, Visvesvaraya National Institute of Technology, Nagpur, for his guidance, patient reading of my drafts and for the freedom to explore an unconventional combination of topics. His questions about what an experiment could and could not show shaped the way the results in this dissertation are stated.
+
+I thank the faculty and staff of the Department of Electronics & Communication and the coordinators of the Executive M.Tech programme in Applied AI for the academic environment and administrative support that made it possible to pursue this work alongside a professional career.
+
+I acknowledge the authors of the CMU keystroke-dynamics benchmark for releasing their data openly, and the maintainers of the open-source libraries on which the experiments rest. Finally, I thank my family and colleagues for their encouragement and understanding during the long evenings and weekends that this dissertation required.

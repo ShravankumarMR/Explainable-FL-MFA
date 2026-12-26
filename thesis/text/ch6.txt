@@ -1,0 +1,95 @@
+﻿# EXPERIMENTS AND RESULTS
+
+## Experimental Setup
+
+This chapter reports the experiments in the order in which a reader would want to audit them: first that the pipeline behaves correctly, then the headline comparison, then privacy, secure aggregation and cost, then the ablations, then explanations and finally the MFA simulation. Unless otherwise stated, results are the mean over five seeds (0 to 4) with a 95 per cent Student-t half-width after the plus-minus sign. A seed fixes the user partition, the common initialisation and every random draw, so five seeds are five different federations of the same 51 people. The data, the split, the model, the clients and the hyper-parameters are those of Chapter 5 (Tables @tab:hyper and @tab:env). All error rates are computed on the held-out eighth session with thresholds fixed on the seventh session, according to the protocol of Section 4.3. The main experiment evaluates 2,550 genuine and 127,500 impostor trials per model and seed.
+
+Four methods form the core comparison: centralised training (all training data in one place), local-only training (each client trains alone and scores only the claims of its own users), FedAvg and FedProx with μ = 0.1. Differential privacy, secure aggregation and the ablations are variations of FedAvg. The result tables report EER as the mean of the per-client EERs, so that a client with ten users weighs as much as any other; the pooled EER over all claims is given in the first results table as a check.
+
+## Verification of the Pipeline
+
+Before any comparison was made, I checked what could be checked. The unit-level checks of Section 5.6 pass. The Integrated Gradients completeness error was between 0.1 and 0.24 per cent for the noise-free models. The secure-aggregation experiments reproduce plain summation up to the quantisation step. The identification accuracy of the centralised model, 80.7 per cent over 51 classes on a later session, is in line with what is known for fixed-text keystroke classifiers on this data when the training set is only six sessions, and the centralised EER of 4.6 per cent is plausible for a feed-forward network on raw timings. In their original benchmark Killourhy and Maxion obtained an average EER of about 9.6 per cent for the best detector (Manhattan, scaled) under a different protocol in which only genuine data of the target user are used for training {killourhy2009}. The numbers are not comparable, since my models are discriminatively trained on the impostor classes as well, but both lie in the same plausible range, which was the only conclusion I drew.
+
+## Headline Comparison and Convergence
+
+Table @tab:main reports the four methods. The ordering is centralised, then FedAvg, then FedProx, then local-only, for EER. The 95 per cent intervals of the four methods do not overlap except for FedAvg and FedProx. FAR and FRR are measured at the per-client threshold that equalises them on the validation session; they are higher than the EER on the test session because the sessions drift, and they differ from each other because the validation-optimal threshold is not the test-optimal one. This drift effect is the reason for reporting a validation-fixed operating point and not the optimistic EER alone.
+
+[[TAB main | Verification Performance of the Four Training Regimes (Mean and 95% Half-Width, 5 Seeds)]]
+
+The paired comparisons of Table @tab:tests deal with the question that the intervals cannot answer, namely whether the ordering holds seed by seed. Because the same partition and initialisation are used for all methods within a seed, differences can be paired, which removes the large between-seed variance caused by the different user groups. FedAvg beat local-only training in every seed, by 2.03 points on average, and was worse than centralised training in every seed, by 2.82 points. FedProx did not improve on FedAvg: its mean EER was 0.24 points higher, with a paired t-test p-value of 0.036 that is not corrected for the six comparisons in the table and a Wilcoxon p-value of 0.125. I read this as an absence of benefit.
+
+[[TAB tests | Paired Differences in Mean per-Client EER (Percentage Points)]]
+
+@fig:eer_methods shows the per-seed EER values for the four methods, and @fig:convergence the identification accuracy of the global model as a function of the round. FedAvg crossed 50 per cent accuracy at round 10 and 60 per cent at round 24 on average, and finished at 63.7 per cent after 40 rounds. FedProx crossed 50 per cent at round 13 and 60 per cent at round 33, that is, it was consistently somewhat slower, as one would expect from a term that restrains the local update. The curves are still rising slowly at round 40, which indicates that a longer schedule would help both methods, and the gap to the centralised model of 80.7 per cent is partly a matter of the number of rounds and partly the price of heterogeneity. I did not extend the schedule because the comparison with the centralised and local-only baselines is epoch-matched, and a longer federated run would have to be paired with longer baselines.
+
+[[FIG eer_methods | Per-Seed Mean EER for the Four Training Regimes | 5.6]]
+
+[[FIG convergence | Global-Model Identification Accuracy per Communication Round | 5.6]]
+
+## Operating Points and Error Trade-Off
+
+The EER summarises one point of the error trade-off. A bank is more likely to demand a very low false-accept rate, and the detection error trade-off (DET) curves of @fig:det, computed for seed 0 on the pooled trials, show how the models behave there. At a pooled FAR of one per cent the centralised model rejects 12.0 per cent of genuine attempts, FedAvg 30.7 per cent and FedProx 33.7 per cent. At a FAR of 0.1 per cent the corresponding rejection rates are 36.6, 72.1 and 74.9 per cent. For the local-only bank of models the pooled rejection rates are much worse (61.5 and 97.9 per cent) because scores from different local models are not calibrated to one another when merged; this pooled view is unfair to local-only models, which would in practice be used with a per-client threshold, and the per-client EER of Table @tab:main is the correct comparison. The take-away is that the loss of accuracy of federated training relative to pooled training grows at the strict low-FAR end that matters most for fraud, and that a keystroke score alone cannot reach bank-grade false-accept rates without unacceptable friction, which is the motivation for the fused policy of Section 6.9. These are single-seed numbers, and I do not attach intervals to them.
+
+[[FIG det | Detection Error Trade-Off Curves on the Pooled Test Trials (Seed 0) | 5.6]]
+
+## Differential Privacy and the Privacy-Utility Trade-Off
+
+Table @tab:dp reports FedAvg with clipping and noise at six noise multipliers. The line σ = 0 uses clipping alone. Its EER of 7.85 per cent is 0.40 points above unclipped FedAvg (7.45 per cent), which shows that the clipping bound itself restricts learning, independent of any noise. Noise at σ = 0.01 and 0.03 changed the EER by less than the seed interval, and σ = 0.1 added about one point. The change from σ = 0.1 to σ = 0.3 is abrupt: the EER rose from 8.8 to 25.0 per cent, and at σ = 1 the verifier was at chance level (47.6 per cent EER, FAR 11 per cent, FRR 84 per cent). The privacy accounting gives ε ≈ 2.3 × 10³ at σ = 0.1, 323 at σ = 0.3 and 50 at σ = 1 with δ = 10⁻⁵ over 40 rounds.
+
+[[TAB dp | Privacy-Utility Trade-Off of Client-Level Differential Privacy (σ, ε, δ = 1e-5, 40 Rounds)]]
+
+[[FIG privacy_utility | EER and Identification Accuracy Against the Noise Multiplier and the Resulting ε | 5.6]]
+
+Two things are worth stating plainly. One, the only guarantees obtained without ruining the verifier have ε in the hundreds or thousands, which in practice bounds nothing worth bounding. Two, the transition happens where the noise standard deviation per coordinate of the averaged update (σC/K) becomes comparable with the typical size of a per-coordinate update; with K = 5 the division by K is by a small number, so that the noise-to-signal ratio is five times worse than with the same σ in a federation of 25 clients with the same per-client bound. The latter statement is a back-of-the-envelope scaling argument, which I did not test experimentally. The result is a negative one, which I regard as informative for practitioners who consider client-level DP for small consortia, and it is consistent with the general observation that central DP needs many participants [[mcmahan2018dp]].
+
+## Secure Aggregation and Communication Cost
+
+Secure aggregation is functionally free in the accuracy dimension. With the masking pipeline of Section 5.5 the mean EER was 7.25 ± 0.36 per cent, against 7.45 ± 0.35 per cent for plain FedAvg, and the intervals overlap; the seeds are paired and share the partition, but the training trajectory differs slightly because of fixed-point rounding. With 20 per cent of the clients dropping in every round and the recovery step of Section 3.7, the EER was 7.21 ± 0.37 per cent. The largest absolute difference between the securely aggregated and the plain sum was 3.6 × 10⁻⁵, the correlation between a masked vector and its plain counterpart was −0.001 ± 0.023 (consistent with zero), and the server's per-run aggregation time was 0.05 s, or 0.15 s with dropout recovery. Masking cost the clients 0.76 s in total over 40 rounds. Table @tab:secagg gives the details.
+
+[[TAB secagg | Secure-Aggregation Simulation: Accuracy, Exactness and Overhead (5 Seeds)]]
+
+The communication cost is shown in Table @tab:comm and @fig:comm. The model has 15,667 parameters, so a single float-32 update from one client is 62.7 kB, and one round with five clients exchanging an update and receiving the global model costs 0.63 MB; 40 rounds cost 25.1 MB. Uploading the raw standardised training features once would cost 1.9 MB, so, for this small input, federation moves roughly thirteen times as much data as centralisation. The key material of the pairwise masks adds only a few kilobytes per client; in a real protocol that uses the Diffie-Hellman agreement of Bonawitz et al. the overhead per client grows with the number of participants [[bonawitz2017]], which is negligible for five but not for thousands.
+
+[[TAB comm | Communication Cost of Training Regimes (Megabytes over the Whole Run)]]
+
+[[FIG comm | Communication Volume of Centralised and Federated Training | 5.0]]
+
+[[FIG secagg | Accuracy and Overhead of Secure Aggregation with and without Dropout | 5.6]]
+
+## Ablation Studies
+
+[[ABLATION]]
+
+## Explainability Results
+
+Table @tab:expl summarises the three explanation measures for every regime and noise level. For the noise-free regimes, CCEC rises from 0.619 (centralised) to 0.697 (local-only) to 0.810 (FedAvg) and 0.818 (FedProx), so federated models are the most consistent across clients. The paired difference between FedAvg and local-only is +0.113 (p = 0.0019), and the difference between FedProx and FedAvg is +0.008 (p = 0.12), that is, indistinguishable. The fidelity gain was high everywhere: deleting the five most strongly attributed features lowered the claimed-user probability by 0.47 (FedAvg) to 0.75 (centralised) on average, against 0.10 to 0.15 for five random features, so that the attributions pick out features that matter to the model's decision. The ECFS values for the four noise-free regimes lie between 0.70 and 0.80, and the two federated entries are nominally the highest, although they are within about one half-width of local-only.
+
+[[TAB expl | Explanation Consistency, Fidelity and ECFS by Regime (Mean and 95% Half-Width)]]
+
+[[FIG explain_metrics | CCEC, Fidelity Gain and ECFS by Training Regime and Noise Level | 5.6]]
+
+Under noise, CCEC falls from 0.776 at σ = 0.1 to 0.544 at σ = 0.3 and 0.520 at σ = 1 and its seed spread widens, which supports the view that privacy noise erodes agreement among clients. Cross-seed stability of the global importance vector (Spearman correlation between seeds) was 0.94 for the centralised model, 0.92 for FedAvg, 0.91 for local-only and FedProx and 0.91 at σ = 0.1; at σ = 1 it fell to 0.81 ± 0.04, so that even with a collapsed model the importance ordering was rather stable, which shows that high stability is not a sign of a good model, as the same inputs and the same gradient geometry may produce a consistent ordering of a bad model. At σ = 1 the fidelity gain was 0.94 ± 0.19, with a spread that signals instability, for the reason given in Section 7.2.
+
+The features that matter are mostly hold times. Table @tab:group gives the share of total attribution carried by the three feature families: H (key hold), DD (down-down) and UD (up-down), which comprise 11, 10 and 10 of the 31 features. In every regime the hold times carry more than their proportional share (35 per cent), from 53 per cent for the centralised model to 67 per cent for FedAvg, and the individual features that rank first for FedAvg are H.Shift.r (0.113), H.i (0.081), H.t (0.069), H.a (0.068), H.n (0.059), H.l (0.052), H.period (0.052) and H.Return (0.050). @fig:importance_heatmap shows the importance of every feature for each regime, and @fig:feature_groups shows the family shares.
+
+[[TAB group | Share of Attribution Mass by Feature Family and Training Regime]]
+
+[[FIG importance_heatmap | Normalised Feature Importance for Each Training Regime | 6.0]]
+
+[[FIG feature_groups | Attribution Share of Hold, Down-Down and Up-Down Features | 5.2]]
+
+## Risk-Based MFA Simulation
+
+The scores of the three biometric sources (FedAvg, local-only and centralised) were fed to the risk-based MFA simulation of Section 4.6 using the synthetic context signals of Section 5.9. Table @tab:mfa lists, for each policy, the attack success rate and the final rejection rate of genuine users, and for the risk-based policy the shares of genuine sessions that were stepped up and denied. A keystroke-only policy with a deny threshold has an attack success rate of 5.6 per cent with the federated model and a genuine rejection of 9.4 per cent. Context signals alone allow 10.5 per cent of attacks. Fusing both with a binary accept-reject decision brought attack success down to 0.64 per cent but kept genuine rejection at 9.6 per cent. The risk-based policy, which steps up (asks for an OTP) in the uncertain region, reduced genuine rejection to 3.65 per cent at a similar attack success rate of 0.75 per cent, at the price of 5.7 per cent of genuine sessions facing a step-up challenge. With the local-only biometric the step-up share was 13.6 per cent, and with the centralised biometric it was 0.4 per cent, so that, as hoped, a more accurate biometric means less friction at about the same security level.
+
+[[TAB mfa | Risk-Based MFA Simulation Outcomes by Policy and Biometric Source (Percent, 5 Seeds)]]
+
+[[FIG mfa | Attack Success and Genuine Friction under Four Authentication Policies | 5.6]]
+
+The assumptions underlying these numbers are stated in Sections 4.6 and 5.9 and repeated here for emphasis: the context signals are synthetic and independent of the keystroke score, the OTP is assumed to pass 98 per cent of genuine and 5 per cent of impostor attempts, and one impostor attempt is generated per genuine one. The absolute values therefore have no external meaning. What the experiment does show is that the biometric score and the context signals can be fused by a calibrated logistic model and thresholded on validation data to yield a three-way decision whose step-up share depends strongly on the quality of the biometric.
+
+## Summary of Findings
+
+The experiments support the following statements. Federated averaging recovered about 42 per cent of the EER gap between local-only and centralised training and left about 2.8 points. FedProx did not help. Client-level differential privacy in a five-client federation either cost accuracy sharply or gave vacuous guarantees. Secure aggregation reproduced plain aggregation without a measurable accuracy penalty, including under client dropout, at a small computational overhead. Explanations from the federated models agreed more across clients than those from local models, and noise degraded the agreement. Hold-time features dominated attribution in all regimes. In a synthetic setting, fusing the federated score with contextual signals in a risk-based policy lowered the simulated attack success to under one per cent and made a better biometric translate into fewer step-up challenges. Each of these statements is limited by the validity threats listed in Section 7.5.
+
+

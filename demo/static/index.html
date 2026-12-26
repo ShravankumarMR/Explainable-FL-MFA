@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Federated keystroke demo</title>
+<style>
+body{font-family:Segoe UI,Arial,sans-serif;margin:0;background:#f4f6f8;color:#1b2430}
+header{background:#14365d;color:#fff;padding:10px 20px}header h1{margin:0;font-size:20px}
+header small{opacity:.8}
+main{padding:14px 20px;max-width:1300px;margin:auto}
+.card{background:#fff;border-radius:8px;padding:12px 16px;box-shadow:0 1px 3px #0002;margin-bottom:12px}
+.row{display:flex;gap:12px;flex-wrap:wrap}.col{flex:1;min-width:380px}
+button{background:#14365d;color:#fff;border:0;border-radius:5px;padding:7px 12px;margin:3px 3px 3px 0;cursor:pointer}
+button.alt{background:#6b7785}button.warn{background:#a33}button:disabled{opacity:.4}
+input[type=text]{font-size:20px;padding:6px;width:260px}
+.badge{display:inline-block;border-radius:4px;padding:3px 9px;font-weight:600;color:#fff}
+.ACCEPT{background:#1c8a4a}.REJECT{background:#b3261e}.STEP{background:#c77700}.NA{background:#888}
+.bar{height:14px;background:#14365d;display:inline-block;vertical-align:middle}.bar.neg{background:#b3261e}
+.lock{background:#e8f3ea;border:1px solid #1c8a4a;border-radius:6px;padding:6px 10px;margin:6px 0;font-size:13px}
+.small{font-size:12px;color:#445}table{border-collapse:collapse;width:100%}td{padding:2px 6px;font-size:13px}
+pre{font-size:12px;background:#eef1f4;padding:6px;border-radius:4px;max-height:150px;overflow:auto}
+</style></head><body>
+<header><h1>Explainable Federated Authentication: one customer, two banks</h1>
+<small>Offline demo &middot; CMU passphrase <b>.tie5Roanl</b> + Enter &middot; raw timings stay in Bank A</small></header>
+<main>
+<div class="card"><h3 style="margin-top:0">1. Capture typing</h3>
+<input id="box" type="text" autocomplete="off" placeholder="click here, type  .tie5Roanl  then Enter">
+<span id="cap" class="small"></span><br>
+<button id="bEnrol">Enrol live at Bank A (collect 20 typings)</button>
+<button id="bEnrolFb" class="alt">Use pre-recorded persona to enrol</button>
+<button id="bReset" class="warn">Reset</button>
+<span id="enrolStatus" class="small"></span>
+<p class="small">Typing notes: Shift handling is approximated (the hold of "Shift.r" is the hold of R). Keep the same keyboard for enrolment and verification. A mistyped attempt is discarded.</p></div>
+
+<div class="card"><h3 style="margin-top:0">2. Federated rounds (add the new customer to the global model)</h3>
+DP noise &sigma;: <input type="range" id="sigma" min="0" max="5" value="0" step="1"> <b id="sigmaV">0 (no DP)</b>
+&nbsp; <label><input type="checkbox" id="secagg"> secure-aggregation simulation</label>
+&nbsp; rounds <input type="number" id="rounds" value="30" min="1" max="60" style="width:50px">
+<button id="bFed">Run federated rounds (about 25 s)</button> <span id="fedStatus" class="small"></span>
+<div id="fedInfo" class="small"></div>
+<div class="small" style="color:#a33">Privacy caveat: DP here protects the shared <i>weight updates</i> (client-level, &delta;=1e-5, no subsampling). With few clients and small &sigma; the &epsilon; is huge (essentially no formal guarantee), and larger &sigma; destroys accuracy. Membership-inference against the released model is not eliminated by this demo.</div></div>
+
+<div class="card"><h3 style="margin-top:0">3. Verify as the enrolled customer</h3>
+<button id="bGen">Verify: I type live</button>
+<button id="bGenFb" class="alt">Verify: pre-recorded genuine</button>
+<button id="bImp" class="warn">Impostor types (pre-recorded other customer)</button>
+threshold <input type="number" id="thr" value="0.5" step="0.05" min="0.05" max="0.99" style="width:60px">
+<div id="inputNote" class="small"></div></div>
+
+<div class="row">
+<div class="col card"><h3 style="margin-top:0">Bank A <span class="small">(enrolled the customer)</span></h3>
+<div class="lock">Raw typings stored here only: <b id="rawA">0</b> bytes. Raw bytes sent out: <b id="rawOut">0</b>. Only weight updates leave.</div>
+<div id="panA"></div></div>
+<div class="col card"><h3 style="margin-top:0">Bank B <span class="small">(never saw the customer)</span></h3>
+<div class="lock">Bank B holds no raw data and no template for this customer.</div>
+<div id="panB"></div></div></div>
+
+<div class="card"><h3 style="margin-top:0">Why? Explanation of the claimed identity's score</h3><div id="expl" class="small">Run a verification.</div></div>
+<div class="card"><h3 style="margin-top:0">Event log</h3><pre id="log"></pre></div>
+</main>
+<script>
+const PHRASE=["Period","KeyT","KeyI","KeyE","Digit5","KeyR","KeyO","KeyA","KeyN","KeyL","Enter"];
+const $=id=>document.getElementById(id);
+const SIG=[0,0.01,0.03,0.1,0.3,1.0];
+let enrolling=false, enrolBuf=[], waiter=null, rec={d:{},u:{},seq:[]};
+function log(m){$("log").textContent=new Date().toLocaleTimeString()+"  "+m+"\n"+$("log").textContent}
+async function api(path,body){const r=await fetch(path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
+ if(!r.ok){throw new Error((await r.json()).detail||r.statusText)}return r.json()}
+function resetRec(){rec={d:{},u:{},seq:[]};$("box").value=""}
+$("box").addEventListener("keydown",e=>{
+ if(["ShiftLeft","ShiftRight","CapsLock"].includes(e.code))return;
+ if(e.code==="Escape"){resetRec();return}
+ if(e.repeat){e.preventDefault();return}
+ if(e.code==="Enter")e.preventDefault();
+ rec.d[e.code]=performance.now()/1000;rec.seq.push(e.code)});
+$("box").addEventListener("keyup",e=>{
+ if(["ShiftLeft","ShiftRight","CapsLock"].includes(e.code))return;
+ rec.u[e.code]=performance.now()/1000;
+ if(e.code==="Enter")finish()});
+function finish(){
+ const ok=rec.seq.length===11&&PHRASE.every((c,i)=>rec.seq[i]===c&&rec.d[c]!=null&&rec.u[c]!=null);
+ if(!ok){$("cap").textContent=" discarded: expected exactly .tie5Roanl then Enter";resetRec();return}
+ const f=[];
+ for(let i=0;i<11;i++){const c=PHRASE[i],n=PHRASE[i+1];
+  f.push(rec.u[c]-rec.d[c]);
+  if(i<10){f.push(rec.d[n]-rec.d[c]);f.push(rec.d[n]-rec.u[c])}}
+ resetRec();$("cap").textContent=" captured";
+ if(f.some(v=>v>5||v<-0.5)){$("cap").textContent=" discarded: implausible timing";return}
+ if(enrolling){enrolBuf.push(f);$("enrolStatus").textContent=enrolBuf.length+" / 20 typings";
+  if(enrolBuf.length>=20)doEnrol(enrolBuf,"live")}
+ else if(waiter){const w=waiter;waiter=null;w(f)}}
+async function doEnrol(S,kind){enrolling=false;
+ try{await api("/api/enrol",{samples:S});$("enrolStatus").textContent="enrolled "+S.length+" typings ("+kind+") at Bank A";
+  log("Bank A enrolled "+S.length+" "+kind+" typings; raw data stored at Bank A only");refresh()}catch(e){$("enrolStatus").textContent=e.message}}
+$("bEnrol").onclick=()=>{enrolling=true;enrolBuf=[];$("enrolStatus").textContent="0 / 20 typings";$("box").focus()};
+$("bEnrolFb").onclick=async()=>{const r=await api("/api/fallback/enrolment");await doEnrol(r.samples,"pre-recorded persona")};
+$("bReset").onclick=async()=>{await api("/api/reset",{});$("panA").innerHTML=$("panB").innerHTML="";$("expl").textContent="";log("reset");refresh()};
+$("sigma").oninput=()=>{const s=SIG[+$("sigma").value];$("sigmaV").textContent=s==0?"0 (no DP)":s};
+$("bFed").onclick=async()=>{$("fedStatus").textContent="training Bank A, B, C locally and aggregating...";$("bFed").disabled=true;
+ try{const i=await api("/api/federate",{sigma:SIG[+$("sigma").value],secagg:$("secagg").checked,rounds:+$("rounds").value});
+  $("fedStatus").textContent="done";log("federation finished: "+i.rounds+" rounds, sigma="+i.sigma+", secagg="+i.secagg)}
+ catch(e){$("fedStatus").textContent=e.message}$("bFed").disabled=false;refresh()};
+async function refresh(){const s=await api("/api/state");
+ $("rawA").textContent=s.enrolled*31*4;
+ const f=s.federated;$("fedInfo").innerHTML=f?`Weights shared per bank: ${(f.bytes_weights_per_bank/1024).toFixed(0)} KB over ${f.rounds} rounds &middot; raw bytes leaving Bank A: <b>${f.bytes_raw_leaving_bank_a}</b> &middot; &epsilon;: ${f.epsilon?f.epsilon.toFixed(0):"none (no DP)"}`+(f.secagg?` &middot; secure-agg max error ${f.secagg_max_error.toExponential(1)}, masked-vs-plain correlation ${f.masked_corr.toFixed(3)}`:""):""}
+const pct=v=>v==null?"n/a":(100*v).toFixed(1)+"%";
+const cls=d=>d.startsWith("ACC")?"ACCEPT":d.startsWith("REJ")?"REJECT":d.startsWith("STEP")?"STEP":"NA";
+function panel(el,b,rows){$(el).innerHTML=`<span class="badge ${cls(b.decision)}">${b.decision}</span><table>${rows.map(r=>`<tr><td>${r[0]}</td><td><b>${r[1]}</b></td></tr>`).join("")}</table><p class="small">${b.reason}</p>`}
+function show(r,label){
+ $("inputNote").textContent="Input: "+label;
+ panel("panA",r.bank_a,[["Bank A local model score",pct(r.bank_a.local_score)],["Federated model score",pct(r.bank_a.federated_score)],["Local template on file",r.bank_a.has_local_template?"yes":"no"]]);
+ panel("panB",r.bank_b,[["Bank B local-only model score",pct(r.bank_b.local_score)+" ("+r.bank_b.local_only_verdict+")"],["Federated (global) model score",pct(r.bank_b.federated_score)],["Local template on file","no"]]);
+ const e=r.explanations;if(!e){$("expl").textContent="Run the federated rounds to see explanations.";return}
+ const col=(t,L)=>{const m=Math.max(...L.map(x=>Math.abs(x.attr)))||1;return `<div class="col"><b>${t}</b><table>${L.map(x=>`<tr><td>${x.feature}</td><td><span class="bar ${x.attr<0?"neg":""}" style="width:${80*Math.abs(x.attr)/m}px"></span> ${x.attr.toFixed(2)}</td></tr>`).join("")}</table></div>`};
+ $("expl").innerHTML=`<div class="row">${col("Bank A local model",e.bank_a_local)}${col("Global model (what Bank B uses)",e.global_model)}</div><p>Blue pushes towards the claimed identity, red away. Rank agreement between the two attribution vectors (Spearman): <b>${e.rank_agreement.toFixed(2)}</b>. ${e.method}. This is a simple per-sample agreement, not the thesis CCEC.</p>`}
+async function verify(sample,label){try{const r=await api("/api/verify",{sample,threshold:+$("thr").value});show(r,label);log(label+" -> A: "+r.bank_a.decision+", B: "+r.bank_b.decision)}catch(e){log("error: "+e.message)}}
+$("bGen").onclick=()=>{$("inputNote").textContent="Type the passphrase now...";$("box").focus();waiter=f=>verify(f,"live typing")};
+$("bGenFb").onclick=async()=>verify((await api("/api/fallback/genuine")).sample,"pre-recorded genuine (fallback)");
+$("bImp").onclick=async()=>{const r=await api("/api/fallback/impostor");verify(r.sample,"impostor (pre-recorded customer of bank "+r.home_bank+") claiming to be the enrolled customer")};
+refresh();
+</script></body></html>

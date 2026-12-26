@@ -410,7 +410,24 @@ outputs/biometric_policy_evaluation_corrected/ Corrected policy metrics JSON
 artifacts/federated_learning/    Tabular Flower FL artifacts
 outputs/eda/&lt;bank_name&gt;/          Mouse EDA figures, tables, reports
 mlruns/                           MLflow tracking data</code></pre>
+      <h2 id="thesis">12. M.Tech dissertation pipeline (thesis/)</h2>
+      <p>The dissertation experiments are independent of the mouse-dynamics pipeline and use the public CMU keystroke data (CPU only). Run from <code>thesis\</code>:</p>
+      <pre><code>python code\get_data.py            # downloads data\cmu.csv (git-ignored)
+python code\run_main.py            # centralised / local / FedAvg / FedProx / DP, 5 seeds
+python code\run_secagg.py          # secure-aggregation simulation
+python code\run_mfa.py             # risk-based MFA simulation
+python code\run_ablation.py        # mu, local epochs, number of clients (3 seeds)
+python code\report.py              # results\summary.json and figures\
+python code\run_peruser.py         # per-user EER analysis
+python code\build_docx.py ..\dissertation\Dissertation.docx   # pass 1
+# convert to PDF (LibreOffice), then:
+python code\measure_pdf.py ..\dissertation\Dissertation.pdf     # writes build\pages.json
+python code\build_docx.py ..\dissertation\Dissertation.docx build\pages.json   # pass 2 (page numbers in Index/lists)
+python code\validate_docx.py       # margins, fonts, spacing, body pages &gt;= 60, references &gt;= 25, citation order</code></pre>
+      <p>Outputs: <code>thesis/results/*.json</code>, <code>thesis/figures/*.png</code>, <code>dissertation/Dissertation.docx</code> and <code>.pdf</code>. Chapters are plain text in <code>thesis/text/</code>; references live in <code>thesis/code/refs.py</code>. Only measured results may appear in the text.</p>
       <p>Run the smallest relevant workflow first, verify its outputs, and then move to federated training. Do not merge bank directories or evaluate a bank model against the other bank's raw data.</p>
+      <h2 id="demo">13. Two-bank live keystroke demo (demo/)</h2>
+      <p>From the repository root: <code>pip install -r demo\requirements.txt</code>, <code>python thesis\code\get_data.py</code>, then <code>python -m uvicorn demo.server:app --port 8000</code> and open <code>http://127.0.0.1:8000</code>. Checks: <code>python demo\test_demo.py</code> and <code>python demo\check_capture.py</code>. See <code>demo\README.md</code> and <code>demo\VIVA_SCRIPT.md</code>.</p>
     </main>
   </div>
 </body>

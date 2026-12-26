@@ -1,0 +1,79 @@
+# BACKGROUND AND PRELIMINARIES
+
+This chapter fixes the notation and states the technical ingredients that the later chapters assemble: the structure of the keystroke data, the error measures of biometric verification, the neural model and its training, the federated optimisation algorithms, differential privacy, secure aggregation, attribution by Integrated Gradients, and the statistical tools used to report uncertainty.
+
+## Keystroke Timing Data
+
+A fixed-text keystroke sample is the vector of timings recorded while a user types one password. Three kinds of quantity are extracted from the stream of key-down and key-up events. The *hold time* H of a key is the interval between its press and its release. The *down-down latency* DD is the interval between the presses of two consecutive keys. The *up-down latency* UD is the interval between the release of one key and the press of the next, which can be negative when keys overlap. For a password of n keys there are n hold times and n−1 of each latency, so a ten-key password gives 11 + 10 + 10 = 31 features once the Return key that ends the entry is counted among the keys. The benchmark data set of Killourhy and Maxion contains 20,400 such samples from 51 subjects who typed the string ".tie5Roanl" 50 times in each of 8 sessions {killourhy2009}. Feature names in this dissertation follow the data set's convention, so H.Shift.r denotes the hold time of the Shift key pressed to capitalise the R and DD.five.Shift.r is the down-down latency from the 5 key to that Shift key. Because UD = DD − H of the preceding key, the three groups are linearly dependent; I keep all of them because the models in question are not linear and because attribution to a redundant feature is exactly the kind of behaviour the analysis of Section 6.8 wants to inspect.
+
+Timing features are positive, right-skewed and measured in seconds, with differences of two orders of magnitude between hold times and latencies of pauses. A per-feature z-score using training statistics is applied before modelling; the consequence of computing those statistics from pooled data is discussed in Section 7.5.
+
+## Verification and Its Error Measures
+
+In verification, a trial consists of a claimed identity k and a probe sample x, and the system outputs a score s(x, k) that is high when x looks like user k. A trial is *genuine* if x was produced by k and an *impostor* trial otherwise. Fixing a threshold τ, the system accepts the trial when s ≥ τ, and two error rates are defined.
+
+[[EQ FAR(τ) = Pr[ s(x, k) ≥ τ | x is an impostor of k ]   and   FRR(τ) = Pr[ s(x, k) < τ | x is genuine for k ] | ]]
+
+As τ increases, FAR falls and FRR rises. The *equal error rate* (EER) is the common value at the crossing point. The EER summarises the whole receiver operating curve in one number, which is convenient for comparison but hides how the system behaves at the operating points that matter in practice. Two further practices therefore accompany it in this work. First, the detection-error-trade-off curve plots FRR against FAR on logarithmic axes so that the low-FAR region of interest is visible. Second, a threshold fixed on validation data, here the validation EER point, is applied to the test data, producing the operational FAR and FRR that a deployed system would observe. The gap between the test EER and the test error rates at the validation threshold is a direct measure of threshold transfer across sessions.
+
+A subtlety of the evaluation is who counts as an impostor. In the strict anomaly-detection protocol of the benchmark, impostors are subjects absent from training. Here, the classifier is trained with identity labels, and every one of the 51 identities appears in training, held-out only in session. Impostor trials therefore consist of genuine sessions of other known users. This is a standard closed-set verification protocol; it measures discrimination among enrolled users and does not measure resistance to a stranger. Chapter 7 returns to this limitation.
+
+## The Neural Verifier
+
+The model is a fully connected network with two hidden layers. With input x ∈ ℝ^31, weights W₁ ∈ ℝ^{128×31}, W₂ ∈ ℝ^{64×128}, W₃ ∈ ℝ^{C×64} and biases b₁, b₂, b₃, the logits are
+
+[[EQ z(x) = W₃ ReLU( W₂ ReLU( W₁ x + b₁ ) + b₂ ) + b₃ | ]]
+
+and the class probabilities are p(x) = softmax(z(x)). For the global and centralised models C = 51, one class per user. The verification score for a claim k is the probability p_k(x). The total parameter count is 31·128 + 128 + 128·64 + 64 + 64·51 + 51 = 15,667. The model is intentionally small. The benchmark has only 300 training samples per subject, a larger network would overfit, and the small size keeps each federated round cheap enough to repeat over many seeds.
+
+Training minimises the cross-entropy loss with plain stochastic gradient descent: for a mini-batch B of 64 samples, the weights move by w ← w − η ∇L_B(w) with η = 0.05, and no momentum or weight decay is used. Keeping the optimiser stateless removes one source of mismatch between local and global training in the federated setting, since there are no momentum buffers to average or to reset between rounds.
+
+## Federated Optimisation
+
+### Federated Averaging
+
+Let there be K clients, client c holding n_c training samples, with n = Σ n_c. In round t the server sends the global parameters w_t to every client, each client runs E local epochs of SGD starting from w_t to obtain w_t^c, and the server forms
+
+[[EQ w_{t+1} = Σ_c (n_c / n) · w_t^c = w_t + Σ_c (n_c / n) · Δ_t^c ,   Δ_t^c = w_t^c − w_t | ]]
+
+The second form of the update, in terms of the client deltas Δ, is the one that differential privacy modifies. If every client has the same number of samples and E = 1 with full-batch gradient steps, the algorithm reduces to centralised gradient descent; with several local epochs and non-identical clients the local trajectories diverge from the centralised one, and this divergence is called client drift.
+
+### FedProx
+
+FedProx replaces each client's local objective by L_c(w) + (μ/2)‖w − w_t‖² {li2020fedprox}. The extra term pulls local iterates back towards the received global model, so that a larger μ restricts drift, and μ = 0 recovers FedAvg. In implementation, the gradient of the proximal term, μ(w − w_t), is added to the mini-batch gradient before each SGD step. The method was designed for settings in which clients differ in the amount of local work they can complete; here every client completes the same number of epochs, so any benefit would have to come from the drift-limiting effect alone.
+
+### Identical Initialisation
+
+Federated averaging of neural networks is only meaningful if the clients' models live in a common basin of the loss landscape, which is guaranteed in practice by starting every client from the same weights. The server therefore creates one random initialisation and sends it to everyone in round one. Initialising the federation from a model pre-trained on a single client's data would leak that client's information into the starting point and favour it in the comparison, so I do not do so.
+
+## Differential Privacy for Federated Updates
+
+A randomised mechanism M satisfies (ε, δ)-differential privacy if, for every pair of neighbouring inputs D and D′ and every set S of outputs, Pr[M(D) ∈ S] ≤ e^ε Pr[M(D′) ∈ S] + δ {dwork2014}. In client-level federated learning two inputs are neighbouring when they differ in the entire contribution of one client. To bound a single client's influence, the server clips each delta to L2 norm at most C and then adds Gaussian noise to the sum:
+
+[[EQ w_{t+1} = w_t + (1/K) ( Σ_c Δ̃_t^c + N(0, σ²C² I) ) ,   Δ̃_t^c = Δ_t^c · min(1, C / ‖Δ_t^c‖₂) | ]]
+
+where σ is the noise multiplier. The sensitivity of the clipped sum to one client is at most C, so one round is a Gaussian mechanism with noise-to-sensitivity ratio σ. Averaging uses the plain mean, not the sample-weighted one, because weights derived from private sample counts would themselves need protecting.
+
+Privacy loss is accounted with Rényi differential privacy. A mechanism is (α, ρ)-RDP if the Rényi divergence of order α between its output distributions on neighbouring inputs is at most ρ, and the Gaussian mechanism with ratio σ satisfies ρ = α/(2σ²) {mironov2017}. RDP composes additively, so T rounds cost Tα/(2σ²), and the conversion to the usual form is ε = Tα/(2σ²) + log(1/δ)/(α − 1), minimised over α > 1. Since every client participates in every round there is no privacy amplification by subsampling, and the accounting above is exact for this protocol under the stated assumptions. The caveat that a meaningful δ should be smaller than the reciprocal of the number of clients applies to all numbers reported in Section 6.5, and I use δ = 10⁻⁵ as is conventional for comparability with the literature {abadi2016}.
+
+## Secure Aggregation
+
+In the masking-based protocol {bonawitz2017}, each pair of clients (i, j) with i < j agrees on a secret seed from which both derive the same pseudo-random vector m_ij. Client i sends the masked vector
+
+[[EQ y_i = Δ_i + Σ_{j>i} m_ij − Σ_{j<i} m_ji  (mod M) | ]]
+
+where arithmetic is carried out on fixed-point integers modulo M so that the masks are uniformly distributed over the whole range. Because each m_ij appears once with a plus sign and once with a minus sign, the masks cancel in the sum Σ y_i = Σ Δ_i (mod M), and the server learns the sum without seeing any single Δ_i in clear. If a client drops out after the masks are agreed, its partners' masks no longer cancel, and the protocol relies on secret-shared seeds so that the surviving clients can jointly reveal the seeds the server needs to subtract the orphaned masks. Real values are encoded as ⌊2¹⁶·v⌉ mod 2³², which gives a quantisation step of about 1.5 × 10⁻⁵ and a representable magnitude of about 3.3 × 10⁴, adequate for model deltas that are at most a few units in norm.
+
+## Explanation by Integrated Gradients
+
+For a differentiable score F, an input x and a baseline x′, the Integrated Gradients attribution to feature i is
+
+[[EQ IG_i(x) = (x_i − x′_i) · ∫₀¹ ∂F( x′ + a (x − x′) ) / ∂x_i da | ]]
+
+and is approximated in practice by a Riemann sum over m interpolation steps {sundararajan2017}. The completeness axiom states that Σ_i IG_i(x) = F(x) − F(x′). In this work F is the logit of the claimed identity, the baseline x′ is the zero vector, which in standardised coordinates is the average training sample, and m = 32. A positive attribution means that the feature value, relative to the average typist, raised the evidence for the claimed identity; a negative one means it lowered it. Using the logit instead of the probability avoids saturation: when the probability is near one its gradient vanishes and attributions become uninformative about which features produced the confident output.
+
+## Rank Agreement and Statistical Tools
+
+Agreement between two importance profiles is measured by Spearman's rank correlation, which is the Pearson correlation of the ranks and takes values in [−1, 1], with 1 for identical orderings. Rank-based agreement is appropriate because the absolute scale of attributions differs between models and between clients, while the ordering of features by importance is what an auditor would compare.
+
+Because only five random seeds are affordable for the main experiments, uncertainty is reported with two-sided 95 per cent Student-t intervals with four degrees of freedom (critical value 2.776) for means, and with paired tests for comparisons, since all methods share each seed's data partition and initialisation. The paired t-test assumes approximately normal differences, which five points cannot establish; the Wilcoxon signed-rank test makes no such assumption but cannot return a two-sided p-value below 0.0625 when n = 5. I therefore report both and treat the Wilcoxon value as a consistency check, not as a source of finer resolution. No correction for multiple comparisons is applied to the small number of pre-specified contrasts, and I say so wherever a borderline p-value is cited.

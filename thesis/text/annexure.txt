@@ -1,0 +1,41 @@
+﻿# ANNEXURE
+
+## Annexure A: Reproduction Commands
+
+All commands are run from the thesis directory of the repository with a CPU-only Python 3.12 environment. The seeds and noise multipliers are explicit arguments, and the same commands regenerate the tables and figures of Chapter 6.
+
+- python code\get_data.py : downloads the benchmark file to data\cmu.csv.
+- python code\run_main.py 0,1,2,3,4 0,0.01,0.03,0.1,0.3,1.0 1.0 : centralised, local-only, FedAvg, FedProx and the differential-privacy sweep, five seeds.
+- python code\run_secagg.py 0,1,2 : secure aggregation with and without dropout.
+- python code\run_ablation.py 0,1,2 : ablations over μ, local epochs and the number of clients.
+- python code\run_mfa.py : risk-based MFA simulation on the saved score matrices.
+- python code\report.py : aggregates the results into results\summary.json and the figures in figures\.
+- python code\test_sanity.py : sanity checks of the pipeline.
+- python code\build_docx.py : assembles this dissertation from the text sources, the summary file and the figures.
+
+## Annexure B: Additional Result Tables
+
+Table @tab:perseed lists the mean per-client EER of every seed. Together with Table @tab:main it allows the paired tests of Table @tab:tests to be recomputed by hand. Table @tab:perclient shows the per-client EER averaged over seeds for each client slot; because the partition is re-drawn for every seed, a client slot does not denote the same users from seed to seed, and the table should be read as a dispersion across clients and not as a property of particular clients.
+
+[[TAB perseed | Mean per-Client EER by Seed and Method (Percent)]]
+
+[[TAB perclient | Per-Client EER by Client Slot (Percent, Mean over Seeds)]]
+
+The eight most important features of the FedAvg model and the cross-seed stability of each regime are listed in Tables @tab:topfeat and @tab:stab.
+
+[[TAB topfeat | Eight Highest-Ranked Features of the FedAvg Model]]
+
+[[TAB stab | Cross-Seed Stability of the Global Importance Vector]]
+
+## Annexure C: Source Code Listings
+
+The core library and the three principal drivers are reproduced in full. The remaining scripts (ablation, report generation and document builder) are in the repository.
+
+[[CODE fl_core.py | Core Library for Data, Models, Federated Training, Differential Privacy, Scoring and Explanation (fl_core.py)]]
+
+[[CODE run_main.py | Main Experiment Driver (run_main.py)]]
+
+[[CODE run_secagg.py | Secure-Aggregation Experiment (run_secagg.py)]]
+
+[[CODE run_mfa.py | Risk-Based MFA Simulation (run_mfa.py)]]
+

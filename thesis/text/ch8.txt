@@ -1,0 +1,35 @@
+# CONCLUSION AND FUTURE WORK
+
+## Summary of the Work
+
+This dissertation asked whether behavioural-biometric authentication can be trained across institutions without pooling their data, and what that costs in accuracy, privacy and interpretability. To answer, I built a reproducible CPU-only pipeline on the public CMU keystroke benchmark in which 51 users are partitioned over five clients, and compared centralised, local-only, FedAvg and FedProx training under one trial protocol, with clip-and-noise differential privacy, a secure-aggregation simulation with dropout recovery, integrated-gradients explanations, and a risk-based MFA simulation on top. Every number in the document comes from five-seed runs whose code and raw results are in the repository.
+
+The central empirical findings are these. Federated averaging reduced the mean per-client EER from 9.48 to 7.45 per cent compared with local-only training, recovering about two-fifths of the gap to the 4.62 per cent of centralised training. FedProx gave no gain. Client-level differential privacy with five clients was either damaging (σ ≥ 0.3) or vacuous (ε of the order of thousands at σ = 0.1). Secure aggregation reproduced plain aggregation up to quantisation error, including with 20 per cent of the clients absent in each round. Explanations of federated models were more consistent across clients than those of independently trained local models, and privacy noise reduced that consistency. Fusing the biometric with context signals in a risk-based policy brought simulated attack success below one per cent, and a better biometric translated into fewer step-up challenges.
+
+## Novelty and Contributions Revisited
+
+To the best of my knowledge, based on the literature surveyed in Chapter 2, the following elements are new, and each is stated with the strength of the claim that the evidence supports.
+
+1. **Cross-Client Explanation Consistency (CCEC)**, a rank-based measure of agreement between the attribution profiles of different clients for a single federated model (Section 4.5). The metric is new; its ingredients are standard. Empirically it separated federated from local models (+0.113, p = 0.0019) and tracked the noise level.
+2. **Explanation Consistency-Fidelity Score (ECFS)**, a harmonic-mean composite of CCEC and a deletion-based fidelity gain. It is a new formulation, but its discriminating power was modest, and I recommend reporting its components separately.
+3. **Characterisation of explanation behaviour under client-level differential privacy**: consistency, fidelity and cross-seed stability as functions of the noise multiplier, including the observation that stability remains high even when the model has collapsed, so it must not be read as a quality signal.
+4. **Cross-seed explanation stability as a reproducibility check** for federated explanations, reported next to accuracy.
+5. **A uniform trial-matrix evaluation protocol** that puts centralised, local-only and federated verifiers on exactly the same genuine and impostor trials with validation-fixed thresholds.
+6. **A single, end-to-end evaluation harness** that covers accuracy, privacy, secure aggregation, communication, explanation and MFA friction in one code path with paired statistics.
+7. **A risk-based MFA experiment driven by federated biometric scores**, showing how step-up friction falls as the underlying biometric improves; the context signals are synthetic, so this is a proof of mechanism.
+8. **Documented negative and null results**: no benefit from FedProx when heterogeneity is identity-disjoint; vacuous or destructive client-level DP at K = 5; a persistent federated-to-centralised gap; communication of federation exceeding the raw data in this small-input regime.
+9. **An exactness-verified secure-aggregation simulation with dropout recovery** embedded in the training pipeline, which is an engineering contribution and not a cryptographic one.
+
+I make no claim of novelty for the individual algorithms (FedAvg, FedProx, Gaussian-mechanism DP, pairwise-mask secure aggregation, Integrated Gradients) or for keystroke dynamics as a modality.
+
+## Limitations
+
+The limitations of Section 7.5 bear repeating in brief. The evaluation is on one fixed-text data set in a closed-set protocol and with five clients. Impostors are zero-effort. Global feature standardisation shares a small amount of statistics between clients. The privacy accounting assumes no subsampling and a δ that is not smaller than 1/K. Secure aggregation is simulated, and the context signals are synthetic. Explanation metrics are new and their thresholds have no external calibration. Plagiarism-similarity and AI-text scores for this document were not measured with commercial tools during its preparation.
+
+## Future Work
+
+Several directions follow directly from the findings. A larger federation, in which each client holds few users and where clients vary in size, would allow a proper test of the scaling argument about differential privacy and of heterogeneity-aware methods such as personalised heads or drift-correcting optimisers. An open-set formulation, with embedding models and unseen impostors, would remove the closed-set limitation, and the trial-matrix protocol extends naturally to it. Client-local feature standardisation, and then a secure-aggregation round to share global statistics, would close the shared-statistics caveat. Record-level DP-SGD with a user-level accountant, run inside each institution, would give a privacy guarantee for the customers whose data trains the models and could be combined with secure aggregation. For the explanation metrics, signed attributions, other attribution methods (SHAP, Layer-wise Relevance Propagation, LIME), a sweep of the deletion budget and a human study of whether consistent explanations help analysts would test whether CCEC and ECFS measure what matters. A deployment-oriented extension is to implement the cryptographic protocol of Bonawitz et al. with real key agreement and secret sharing, to port the two-bank mouse-dynamics prototype to the shared protocol so that the modality comparison is possible, and to evaluate attacker models stronger than zero-effort, including imitation and replay.
+
+## Closing Remarks
+
+Federated learning is often presented as a way to have privacy and accuracy together. The evidence from this study is more measured: federation delivers a clear gain over staying local, secure aggregation can protect individual updates almost for free, and explanations can be monitored, but formal client-level privacy is difficult to buy at small scale, and the gap to pooled training does not disappear. A trustworthy system is thus assembled from several modest, individually verified pieces, and it needs to measure all of them at once, which is what the harness and the new explanation metrics of this dissertation are meant to support.

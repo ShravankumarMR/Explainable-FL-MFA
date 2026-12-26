@@ -13,6 +13,8 @@ Read this file first for every task.
 - .github/memory/biometric-transfer-ui.md
 - .github/memory/biometric-dashboard.md
 - .github/memory/novelty-experiment.md
+- .github/memory/thesis-dissertation.md
+- .github/memory/demo-two-bank.md
 
 ## Instruction
 Always review relevant memory notes above before implementing changes.
